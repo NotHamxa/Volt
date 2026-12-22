@@ -170,6 +170,27 @@ export default function App() {
         };
         checkUpdateModal();
 
+        // The selection hotkey was pressed in another app: Volt comes up on
+        // the page that asks what to do with the text.
+        const offSelection = window.electron.onAiSelection(selection => {
+            leaveSettingsThen(locationRef.current, () => {
+                setCapturedSelection(selection);
+                setQuery("");
+                navigate('/selection', { replace: true });
+                setTimeout(() => inputRef.current?.focus(), 0);
+            });
+        });
+        // A screen snip taken for the chat: it goes into a new conversation's
+        // prompt box, ready for a question about it.
+        const offScreenshot = window.electron.onAiScreenshot(png => {
+            const time = new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).replace(/:/g, ".");
+            handFilesToAi([new File([png as BlobPart], `Screenshot ${time}.png`, { type: "image/png" })]);
+            leaveSettingsThen(locationRef.current, () => {
+                setQuery("");
+                navigate('/ai');
+            });
+        });
+
         const handleBlur = () => {
             // Whatever was selected belongs to the visit that just ended.
             setCapturedSelection(null);
@@ -331,6 +352,8 @@ export default function App() {
         getCacheLoadingStatus();
 
         return () => {
+            offSelection();
+            offScreenshot();
             offCacheLoaded();
             offCacheProgress();
             offBlurred();

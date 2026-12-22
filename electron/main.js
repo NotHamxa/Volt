@@ -213,6 +213,9 @@ const launchHotkeys = createLaunchHotkeys({
     // No focus restore: whatever the hotkey opens is about to take the front.
     hideIfShown: () => { if (mainWindow?.isVisible()) hideMainWindow(false); },
 });
+// Set once the window exists; the hotkeys for asking AI about a selection or
+// a screenshot.
+let globalActions = null;
 // The hotkey is the only way into Volt, so a new one must be registered
 // before the old one is let go. Windows refuses combos another app owns, and
 // Electron throws on names it can't parse, either way the old key stays.

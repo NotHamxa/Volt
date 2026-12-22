@@ -23,6 +23,7 @@ import { LiveReveal } from "@/ai/liveReveal.tsx";
 import { ModelPicker } from "@/ai/modelPicker.tsx";
 import { Markdown, StreamingMarkdown } from "@/ai/markdown.tsx";
 import { CopyButton } from "@/ai/copyButton.tsx";
+import { onAiAsk, onAiFiles, takeAiAsk, takeAiFiles, useCapturedSelection, type AiAsk } from "@/ai/handoff.ts";
 import { SentImage, PendingImage } from "@/ai/attachmentPreview.tsx";
 import logo from "@/assets/icon.png";
 import { providerLogo, providerLogoTint } from "@/ai/providerLogos.ts";
@@ -507,6 +508,59 @@ export default function AiPage() {
         setFollowing(true);
         inputRef.current?.focus();
     }, [showDraft, newChat, startFromDefaults]);
+
+    // A question about files picked elsewhere (the selection hotkey, or
+    // Explorer's menu). It goes out by itself, in a conversation of its own.
+    // Two steps: the old conversation has to be let go, and a provider chosen,
+    // before anything can be sent.
+    const [waitingAsk, setWaitingAsk] = useState<AiAsk | null>(null);
+    // From the ask arriving until its message is in the conversation: the
+    // files are being read and attached, and the view says so.
+    const [loadingAsk, setLoadingAsk] = useState(false);
+    useEffect(() => {
+        const collect = () => {
+            const ask = takeAiAsk();
+            if (!ask) return;
+            // Its own draft key, so a half-typed new chat is left as it was.
+            showDraft("ask");
+            newChat();
+            startFromDefaults();
+            setWaitingAsk(ask);
+            setLoadingAsk(true);
+        };
+        collect();
+        return onAiAsk(collect);
+    }, [showDraft, newChat, startFromDefaults]);
+    useEffect(() => {
+        if (!waitingAsk || chat || !providerId || streaming) return;
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- sending it is what clears it
+        setWaitingAsk(null);
+        carryToNewChat.current = true;
+        setFollowing(true);
+        send(waitingAsk.prompt, { providerId, model: model || undefined, settings }, waitingAsk.files)
+            .then(refreshChats)
+            .finally(() => setLoadingAsk(false));
+    }, [waitingAsk, chat, providerId, streaming, send, model, settings, refreshChats]);
+    // The moment the message shows up, the loading line has done its job.
+    const askArrived = loadingAsk && !!chat?.messages.length;
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- the conversation appearing is what ends it
+        if (askArrived) setLoadingAsk(false);
+    }, [askArrived]);
+
+    // Files sent here from outside the view, a screen snip taken with the
+    // screenshot hotkey. They start a conversation of their own rather than
+    // landing in whichever one happened to be open.
+    useEffect(() => {
+        const collect = () => {
+            const files = takeAiFiles();
+            if (!files.length) return;
+            startNewChat();
+            addFiles(files);
+        };
+        collect();
+        return onAiFiles(collect);
+    }, [startNewChat, addFiles]);
 
     /**
      * Steps through the conversation list: up toward the newest and then a

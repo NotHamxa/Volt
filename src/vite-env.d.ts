@@ -314,6 +314,21 @@ declare global {
             log:(data:any) => void;
             notify:(title:string, message:string) => void;
             setOpenBind:(binding:string)=>Promise<boolean>;
+            /** Combos for the global actions other than opening Volt, by binding id. "" is switched off. */
+            getGlobalBinds:()=>Promise<Record<string, string>>;
+            /** False when Windows, or another of Volt's own hotkeys, already has the combo. */
+            setGlobalBind:(id:string, binding:string)=>Promise<boolean>;
+            /** Runs a global action as if its hotkey had been pressed. */
+            runGlobalAction:(id:string)=>void;
+            /** Hides Volt and pastes `text` into the app it was opened over. */
+            pasteText:(text:string)=>Promise<boolean>;
+            /** The text or files selected in another app when the selection hotkey was pressed, or files sent from Explorer's menu. */
+            onAiSelection:(callback:(selection:CapturedSelection)=>void)=>() => void;
+            /** Whether "Ask AI" is offered in Explorer's right-click menu. */
+            getExplorerMenu:()=>Promise<boolean>;
+            setExplorerMenu:(enabled:boolean)=>Promise<boolean>;
+            /** A screen snip taken for the AI chat, as PNG bytes. */
+            onAiScreenshot:(callback:(png:Uint8Array)=>void)=>() => void;
             openExternal:(url: string) => void;
             onWindowBlurred: (callback: () => void) => () => void;
             onWindowLocked: (callback: () => void) => () => void;

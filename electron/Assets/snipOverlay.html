@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <style>
+        /* A picture of the screen, frozen, with the screen-sized window laid
+           exactly over it: dragging on it looks like dragging on the screen. */
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; overflow: hidden; background: #000; cursor: crosshair; user-select: none; }
+        #shot { position: fixed; inset: 0; width: 100vw; height: 100vh; -webkit-user-drag: none; }
+        #dim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.3); }
+        /* The selection is a clear window; its shadow is the dimming around it. */
+        #box {
+            position: fixed; display: none; border: 1px solid rgba(255, 255, 255, 0.95);
+            box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.45);
+        }
+        #hint, #size {
+            position: fixed; font: 12.5px 'Segoe UI', system-ui, sans-serif; color: rgba(255, 255, 255, 0.95);
+            background: rgba(24, 24, 26, 0.88); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
+            padding: 6px 11px; pointer-events: none; white-space: nowrap;
+        }
+        #hint { top: 22px; left: 50%; transform: translateX(-50%); }
+        #size { display: none; padding: 3px 8px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+        /* The way out for the mouse, beside the hint that names the one for the keyboard. */
+        #close {
+            position: fixed; top: 20px; right: 22px; width: 34px; height: 34px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+            font: 15px 'Segoe UI', system-ui, sans-serif; line-height: 1; color: rgba(255, 255, 255, 0.95);
+            background: rgba(24, 24, 26, 0.88); border: 1px solid rgba(255, 255, 255, 0.16);
+        }
+        #close:hover { background: rgba(200, 50, 50, 0.92); border-color: rgba(255, 255, 255, 0.3); }
+    </style>
+</head>
+<body>
+    <img id="shot" alt="" />
+    <div id="dim"></div>
+    <div id="box"></div>
+    <div id="hint"></div>
+    <div id="size"></div>
+    <button id="close" title="Cancel (Esc)" aria-label="Cancel">&#x2715;</button>
+    <script>
+        const shot = document.getElementById('shot');
+        const dim = document.getElementById('dim');
+        const box = document.getElementById('box');
+        const hint = document.getElementById('hint');
+        const size = document.getElementById('size');
+        const close = document.getElementById('close');
+        let from = null;
+        let finished = false;
+
+        window.snipOverlay.onShow(({ image, hint: words }) => {
+            hint.textContent = (words || 'Drag to select') + '  ·  Esc to cancel';
+            // Shown only once the picture is painted, or the first thing seen is a black screen.
+            shot.onload = () => requestAnimationFrame(() => requestAnimationFrame(() => window.snipOverlay.ready()));
+            shot.src = image;
+        });
+
+        const rectTo = (e) => ({
+            x: Math.min(from.x, e.clientX), y: Math.min(from.y, e.clientY),
+            width: Math.abs(e.clientX - from.x), height: Math.abs(e.clientY - from.y),
+        });
+
+        function draw(rect) {
+            box.style.display = 'block';
+            dim.style.display = 'none';
+            hint.style.display = 'none';
+            // Out of the way of a selection dragged into its corner.
+            close.style.display = 'none';
+            box.style.left = rect.x + 'px';
+            box.style.top = rect.y + 'px';
+            box.style.width = rect.width + 'px';
+            box.style.height = rect.height + 'px';
+            size.style.display = 'block';
+            size.textContent = Math.round(rect.width) + ' × ' + Math.round(rect.height);
+            // Under the selection, or above it when there's no room below.
+            const below = rect.y + rect.height + 8;
+            size.style.left = rect.x + 'px';
+            size.style.top = (below + 26 > window.innerHeight ? Math.max(4, rect.y - 30) : below) + 'px';
+        }
+
+        function reset() {
+            from = null;
+            box.style.display = 'none';
+            size.style.display = 'none';
+            dim.style.display = 'block';
+            hint.style.display = 'block';
+            close.style.display = 'flex';
+        }
+
+        function cancel() {
+            if (finished) return;
+            finished = true;
+            window.snipOverlay.cancel();
+        }
+
+        // Pressing the button is not the start of a selection.
+        close.addEventListener('mousedown', (e) => e.stopPropagation());
+        close.addEventListener('click', cancel);
+
+        window.addEventListener('mousedown', (e) => {
+            if (finished) return;
+            if (e.button !== 0) { cancel(); return; }
+            from = { x: e.clientX, y: e.clientY };
+        });
+        window.addEventListener('mousemove', (e) => { if (from && !finished) draw(rectTo(e)); });
+        window.addEventListener('mouseup', (e) => {
+            if (!from || finished || e.button !== 0) return;
+            const rect = rectTo(e);
+            // A click, or a slip of the hand: not a selection.
+            if (rect.width < 5 || rect.height < 5) { reset(); return; }
+            finished = true;
+            window.snipOverlay.done(rect);
+        });
+        window.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); });
+        window.addEventListener('keydown', (e) => { if (e.key === 'Escape') cancel(); });
+    </script>
+</body>
+</html>

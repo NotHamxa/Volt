@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Search } from "lucide-react";
 import { Outlet, useLocation } from 'react-router';
 import { Input } from "@/components/ui/input.tsx";
-import SearchQueryFilter from "@/components/searchQueryFilter.tsx";
 import { getBangData } from "@/scripts/bangs.ts";
 import { BangData } from "@/interfaces/bang.ts";
 import { SearchQueryT } from "@/interfaces/searchQuery.ts";
@@ -18,8 +17,6 @@ export type MainLayoutContext = {
     setPinnedApps: React.Dispatch<React.SetStateAction<SearchQueryT[]>>;
     pinApp: (app: SearchQueryT) => void;
     unPinApp: (app: SearchQueryT) => void;
-    searchFilters: boolean[];
-    setSearchFilters: React.Dispatch<React.SetStateAction<boolean[]>>;
     enterArgMode: (item: SearchQueryT, initial?: Record<string, string>) => void;
     clearQuery: () => void;
     query: string;
@@ -38,7 +35,6 @@ interface MainLayoutProps {
 
 export default function MainLayout({ inputRef, query, setQuery, argCommand, argInitialValues, enterArgMode, exitArgMode, runArgCommand }: MainLayoutProps) {
     const [bangData, setBangData] = useState<BangData | null>(null);
-    const [searchFilters, setSearchFilters] = useState<boolean[]>([true, true, true, true, true]);
     const [apps, setApps] = useState<SearchQueryT[]>([]);
     const [pinnedApps, setPinnedApps] = useState<SearchQueryT[]>([]);
     const [logoMap, setLogoMap] = useState<Map<string, string>>(new Map());
@@ -119,7 +115,6 @@ export default function MainLayout({ inputRef, query, setQuery, argCommand, argI
         ? `https://www.google.com/s2/favicons?sz=24&domain_url=${encodeURIComponent(bangData.d)}`
         : null;
 
-    const isSearchRoute = location.pathname === '/search';
     const isAiRoute = location.pathname === '/ai';
 
     const context: MainLayoutContext = {
@@ -129,8 +124,6 @@ export default function MainLayout({ inputRef, query, setQuery, argCommand, argI
         setPinnedApps,
         pinApp,
         unPinApp,
-        searchFilters,
-        setSearchFilters,
         enterArgMode,
         clearQuery,
         query,
@@ -205,9 +198,6 @@ export default function MainLayout({ inputRef, query, setQuery, argCommand, argI
                         autoFocus
                     />
                     </div>
-                    {isSearchRoute && query && (
-                        <SearchQueryFilter filters={searchFilters} setFilters={setSearchFilters} />
-                    )}
                 </div>
             )}
             {/* Only the search chrome above is hidden on the AI route, the

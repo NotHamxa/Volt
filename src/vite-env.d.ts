@@ -329,7 +329,7 @@ declare global {
             showFolderDialog:()=>Promise<string | null>;
             deleteFolder:(path:string)=>Promise<boolean>;
 
-            searchQuery:(query:string, filters:boolean[]) => Promise<ProcessedSearchResult>;
+            searchQuery:(query:string) => Promise<ProcessedSearchResult>;
             /** Tells ranking which result the user opened for this query. */
             recordChoice:(query:string, item:SearchQueryT) => void;
             /** Forgets what ranking learned from use (the usage stats behind Clear History). */

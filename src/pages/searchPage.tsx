@@ -5,7 +5,7 @@ import { MainLayoutContext } from "@/pages/mainPage.tsx";
 export default function SearchPage() {
     const [searchParams] = useSearchParams();
     const query = searchParams.get('query') || '';
-    const { searchFilters, clearQuery, logoMap } = useOutletContext<MainLayoutContext>();
+    const { clearQuery, logoMap } = useOutletContext<MainLayoutContext>();
 
-    return <QuerySuggestions query={query} searchFilters={searchFilters} clearQuery={clearQuery} logoMap={logoMap} />;
+    return <QuerySuggestions query={query} clearQuery={clearQuery} logoMap={logoMap} />;
 }

@@ -40,7 +40,7 @@ contextBridge.exposeInMainWorld("electron", {
     setFolderDialogOpen:(isOpen)=>ipcRenderer.invoke('set-folder-dialog-open', isOpen),
     showFolderDialog:()=>ipcRenderer.invoke('show-folder-dialog'),
     deleteFolder:(path)=>ipcRenderer.invoke('delete-folder',path),
-    searchQuery:(query,filters)=>ipcRenderer.invoke('search-query',query,filters),
+    searchQuery:(query)=>ipcRenderer.invoke('search-query',query),
     recordChoice:(query,item)=>ipcRenderer.send('record-choice',query,item),
     clearUsage:()=>ipcRenderer.invoke('clear-usage'),
     hideWindow:()=>ipcRenderer.send("hide-window"),

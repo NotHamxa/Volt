@@ -56,7 +56,6 @@ export function registerElectronIpc({ hideMainWindow, cache, store }) {
             cache.cachedFoldersData,
             loadUsage(),
             query,
-            searchFilters,
             Date.now(),
             readLinks(store),
         );

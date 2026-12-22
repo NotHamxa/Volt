@@ -80,7 +80,6 @@ import type { MainLayoutContext } from "@/pages/mainPage.tsx";
 
 interface IQuerySuggestions {
     query: string;
-    searchFilters: boolean[];
     clearQuery: () => void;
     logoMap: Map<string, string>;
 }
@@ -240,8 +239,6 @@ const QueryComponent = memo(({
     const handleFocus = useCallback(() => setIsFocused(true), []);
     const handleBlur = useCallback(() => setIsFocused(false), []);
 
-    const isCommandType = COMMAND_TYPES.has(type);
-
     useEffect(() => {
         if (triggerContextMenu && triggerRef.current) {
             const el = triggerRef.current;
@@ -326,7 +323,9 @@ const QueryComponent = memo(({
     }, [type, logo, fileIcon, path, item.source, item.name]);
 
     const labelText = useMemo(() => {
-        if (type === "file" && path) return getParentFolders(path);
+        // Folders too: in one mixed list, where a thing lives is what tells
+        // two namesakes apart.
+        if ((type === "file" || type === "folder") && path) return getParentFolders(path);
         if (type === "app") return "Application";
         if (type === "setting") return "Setting";
         if (type === "link" && path) return `Link · ${linkHost(path)}`;
@@ -382,20 +381,14 @@ const QueryComponent = memo(({
                         </TooltipContent>
                     </Tooltip>
                 </ContextMenuTrigger>
+                {/* The same actions the preview pane lists for this result, so
+                    the menu never offers one that can't work: no "Open file
+                    location" for a command's script or a link's address. */}
                 <ContextMenuContent>
                     {type === "app" && <>
                         <ContextMenuItem onClick={handlePinToggle}>
-                            {isAppPinned ?
-                                <>
-                                    <PinOff size={24} />
-                                    Unpin from Start
-                                </>
-                                :
-                                <>
-                                    <Pin size={24} />
-                                    Pin to Start
-                                </>
-                            }
+                            {isAppPinned ? <PinOff /> : <Pin />}
+                            {isAppPinned ? "Unpin from Start" : "Pin to Start"}
                         </ContextMenuItem>
                         <ContextMenuSeparator />
                     </>}
@@ -504,7 +497,7 @@ const SEARCH_DEBOUNCE_MS = 80;
 // remounting whenever their position shifts.
 const rowKey = (item: SearchQueryT) => `${item.type}|${item.path ?? ""}|${item.appId ?? ""}|${item.name}`;
 
-export default function QuerySuggestions({ query, searchFilters, clearQuery, logoMap }: IQuerySuggestions) {
+export default function QuerySuggestions({ query, clearQuery, logoMap }: IQuerySuggestions) {
     const [pinnedApps, setPinnedApps] = useState<SearchQueryT[]>([])
     const [isCmdCommand, setIsCmdCommand] = useState<boolean>(false)
     const [cmdCommand, setCmdCommand] = useState<string>("")
@@ -580,7 +573,7 @@ export default function QuerySuggestions({ query, searchFilters, clearQuery, log
 
         const getData = async () => {
             lastSearchAtRef.current = performance.now();
-            const result: ProcessedQueryResult | null = await getQueryData(query.trim(), searchFilters);
+            const result: ProcessedQueryResult | null = await getQueryData(query.trim());
             if (cancelled) return;
 
             // Marked resolved even on failure, or a search that errored would
@@ -607,7 +600,7 @@ export default function QuerySuggestions({ query, searchFilters, clearQuery, log
             cancelled = true;
             clearTimeout(timer);
         };
-    }, [query, searchFilters]);
+    }, [query]);
 
     // The web fallback. Always present so the web is one Enter away, but it
     // only outranks local results when the user typed an explicit bang.
@@ -952,7 +945,7 @@ export default function QuerySuggestions({ query, searchFilters, clearQuery, log
             // that it was meant, so act on the top result for what's typed.
             e.preventDefault();
             const q = query.trim();
-            const fresh = await getQueryData(q, searchFilters);
+            const fresh = await getQueryData(q);
             if (!fresh || queryRef.current.trim() !== q) return;
             setResults(fresh.results);
             setResolvedFor(q);
@@ -1205,6 +1198,7 @@ export default function QuerySuggestions({ query, searchFilters, clearQuery, log
                                         onRequestRunCommand={requestRunCommand}
                                         onChosen={recordChoice}
                                     />
+                                    )}
                                 </div>
                             );
                         })}

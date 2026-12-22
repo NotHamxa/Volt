@@ -47,8 +47,13 @@ const CHOICE_BOOST = 1;            // ceiling on the picked-for-this-query bonus
 
 const usageBoost = (frecency, share) =>
     1 + FRECENCY_BOOST * (frecency / (frecency + FRECENCY_SATURATION)) + CHOICE_BOOST * share;
-const GLOBAL_LIMIT = 20;      // total rows handed to the renderer
-const TYPE_CAP = 8;           // stops one category flooding the list
+// Rows handed to the renderer. One list for every kind of result, so a search
+// that only matches files can fill it with files.
+export const RESULT_LIMIT = 50;
+// Scattered-letter matches ("vsc" inside "Privacy & Security") are guesses.
+// A few are worth having under the real matches; a screenful of them buries
+// the web and AI rows that follow the list.
+const LOOSE_LIMIT = 8;
 
 /**
  * Attaches the derived match fields once per item. The caches are long-lived,
@@ -188,7 +193,7 @@ export function searchFilesAndFolders(query, cachedFolderData) {
 
 // ─── ranked search ───────────────────────────────────────────────────────────
 
-const clean = ({ _normalized, _tokens, _acronym, _usageKey, ...rest }) => rest;
+const clean = ({ _normalized, _tokens, _acronym, _usageKey, also, alsoIndexed, ...rest }) => rest;
 
 // Same ordering as String#localeCompare, without its per-call collator lookup.
 const compareNames = new Intl.Collator().compare;
@@ -204,12 +209,12 @@ const rank = (a, b) =>
 const samePath = (a, b) => !!a && a.length === b?.length && (a === b || a.toLowerCase() === b.toLowerCase());
 
 /**
- * Keeps only each bucket's best TYPE_CAP entries while scoring. Nothing below
- * that could ever be shown, so a one-letter query over a large folder index no
- * longer materialises and sorts every match.
+ * Keeps only the best RESULT_LIMIT entries while scoring. Nothing below that
+ * could ever be shown, so a one-letter query over a large folder index never
+ * materialises and sorts every match.
  */
-class TopPerBucket {
-    buckets = {};
+class TopResults {
+    top = [];
     seq = 0;
 
     constructor(signals) {
@@ -217,13 +222,13 @@ class TopPerBucket {
         this.maxBoost = usageBoost(signals.maxFrecency, signals.maxShare);
     }
 
-    offer(item, bucket, base, dedupe = false) {
+    offer(item, base, dedupe = false) {
         const typeWeight = TYPE_WEIGHT[item.type] ?? 0.85;
-        const top = (this.buckets[bucket] ??= []);
-        const full = top.length === TYPE_CAP;
-        // Most matches can't reach the top even with the strongest usage on
+        const top = this.top;
+        const full = top.length === RESULT_LIMIT;
+        // Most matches can't reach the list even with the strongest usage on
         // record, so skip the lookup for them.
-        if (full && base * typeWeight * this.maxBoost < top[TYPE_CAP - 1].score) return;
+        if (full && base * typeWeight * this.maxBoost < top[RESULT_LIMIT - 1].score) return;
 
         const { frecency, share } = this.signals(item, (item._usageKey ??= usageKey(item)));
         // Both bonuses saturate against an absolute scale rather than the
@@ -232,27 +237,28 @@ class TopPerBucket {
         // is what the user picked for this very query, so it counts for more.
         const entry = { item, bucket, score: base * typeWeight * usageBoost(frecency, share), seq: this.seq++ };
 
-        if (full && rank(entry, top[TYPE_CAP - 1]) >= 0) return;
+        if (full && rank(entry, top[RESULT_LIMIT - 1]) >= 0) return;
         // Overlapping indexed folders (or a suggested folder that is also
         // indexed) list the same path twice. Copies score identically, so the
         // first one is already here if either could be shown.
-        if (dedupe && top.some(e => samePath(e.item.path, item.path))) return;
+        if (dedupe && top.some(e => e.dedupe && samePath(e.item.path, item.path))) return;
         let at = top.length;
         while (at > 0 && rank(entry, top[at - 1]) < 0) at--;
         top.splice(at, 0, entry);
-        if (top.length > TYPE_CAP) top.pop();
+        if (top.length > RESULT_LIMIT) top.pop();
     }
 
-    // One list in score order, the strongest match first, whatever its type.
+    // Already in score order: the strongest match first, whatever its type.
     results() {
-        return Object.values(this.buckets).flat().sort(rank).slice(0, GLOBAL_LIMIT).map(e => clean(e.item));
+        let loose = 0;
+        return this.top.filter(e => !e.loose || ++loose <= LOOSE_LIMIT).map(e => clean(e.item));
     }
 }
 
-function collect(top, items, nq, bucket) {
+function collect(top, items, nq) {
     for (const item of items ?? []) {
         const base = scoreItem(item, nq);
-        if (base > 0) top.offer(item, bucket, base);
+        if (base > 0) top.offer(item, base);
     }
 }
 
@@ -265,8 +271,8 @@ export function processSearchQuery(appCache, commandsCache, cachedFolderData, us
     const q = normaliseString(query).trim();
     if (!q) return { results: [] };
 
-    const top = new TopPerBucket(usageSignals(usage, q, now));
-    if (filters[0]) collect(top, appCache, q, "apps");
+    const top = new TopResults(usageSignals(usage, q, now));
+    collect(top, appCache, q);
     // Links ride with apps: both are things you pinned to launch.
     if (filters[0]) collectLinks(top, links, q);
     if (filters[3]) collect(top, settingsIndex, q, "settings");
@@ -329,17 +335,14 @@ function collectCommands(top, commands, q, query) {
             heads ??= leadingWordForms(query);
             for (const head of heads) base = Math.max(base, scoreItem(cmd, head));
         }
-        if (base > 0) top.offer(cmd, "commands", base);
+        if (base > 0) top.offer(cmd, base);
     }
 }
 
 // The hot loop: runs over the whole folder index on every keystroke.
-function collectFiles(top, items, nq, filters) {
+function collectFiles(top, items, nq) {
     for (const item of items ?? []) {
-        // Score first: most items don't match, so only matches pay for the type check.
         const base = scoreItem(item, nq);
-        if (base <= 0) continue;
-        const isFolder = item.type === "folder";
-        if (filters[isFolder ? 2 : 1]) top.offer(item, isFolder ? "folders" : "files", base, true);
+        if (base > 0) top.offer(item, base, true);
     }
 }

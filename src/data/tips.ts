@@ -73,7 +73,7 @@ export const tips: Tip[] = [
         id: "file-actions",
         category: "Files",
         title: "Quick file actions",
-        body: "Right-click any file result to open its folder, copy its path, or open it with a different app.",
+        body: "Right-click any file result to open its folder, copy its path or the file itself, or open it with a different app. Commands offer Copy command, and links Copy link.",
     },
     {
         id: "search-index",

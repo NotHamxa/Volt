@@ -10,7 +10,7 @@ const store = new Store()
  * told which theme to draw. Mirrors src/theme.tsx: an explicit choice wins,
  * "system" follows the OS, and an unset preference means dark.
  */
-function resolvedTheme() {
+export function resolvedTheme() {
     const choice = store.get('theme')
     if (choice === 'light' || choice === 'dark') return choice
     if (choice === 'system') return nativeTheme.shouldUseDarkColors ? 'dark' : 'light'

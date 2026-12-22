@@ -6,8 +6,21 @@ import { SearchQueryT } from "@/interfaces/searchQuery.ts";
 
 export const COMMAND_TYPES = new Set(["command", "commandOpen", "commandConfirm", "commandConfirmOpen"]);
 
-export type PreviewActionId = "open" | "admin" | "openWith" | "location" | "copyPath" | "copyFile";
-export type PreviewAction = { id: PreviewActionId; label: string; icon: LucideIcon };
+export type PreviewActionId =
+    | "open" | "admin" | "openWith" | "browse"
+    | "location" | "copyPath" | "copyFile"
+    | "copyLink" | "copyCommand" | "editCommand"
+    | "copyText" | "editSnippet";
+
+export type PreviewAction = {
+    id: PreviewActionId;
+    label: string;
+    icon: LucideIcon;
+    /** Starts a new block in the right-click menu, which draws a line above it. */
+    divided?: boolean;
+};
+
+const ABSOLUTE_PATH = /^([a-z]:[\\/]|[\\/]{2})/i;
 
 /**
  * Where a result lives on disk, or "" when it doesn't. An app's `path` is its

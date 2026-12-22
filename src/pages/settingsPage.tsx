@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, ReactNode, useLayoutEffect, useMemo, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { Settings, Hash, FolderOpen, Info, Terminal, Lightbulb, Sparkles, ArrowLeft, Search, CornerDownLeft, RefreshCw, Check, Keyboard, AlertTriangle, LayoutGrid, Link2 } from "lucide-react";
+import { Settings, Hash, FolderOpen, Info, Terminal, Lightbulb, Sparkles, ArrowLeft, Search, CornerDownLeft, RefreshCw, Check, Keyboard, AlertTriangle, LayoutGrid, Link2, StickyNote } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
 import { useEscape } from "@/hooks/useEscape.ts";
@@ -13,6 +13,7 @@ import FoldersSection from "@/sections/foldersSection.tsx";
 import QuickBangsSection from "@/sections/bangsSection.tsx";
 import AboutSection from "@/sections/aboutSection.tsx";
 import CommandsSection from "@/sections/commandsSection.tsx";
+import SnippetsSection from "@/sections/snippetsSection.tsx";
 import TipsSection from "@/sections/tipsSection.tsx";
 import KeysSection from "@/sections/keysSection.tsx";
 import AiSection from "@/sections/aiSection.tsx";
@@ -35,6 +36,7 @@ const NAV: NavItem[] = [
     { id: "links",    label: "Links",            short: "Links",   icon: Link2 },
     { id: "folders",  label: "Search Index",     short: "Index",   icon: FolderOpen },
     { id: "commands", label: "Commands",         short: "Cmds",    icon: Terminal },
+    { id: "snippets", label: "Snippets",         short: "Snips",   icon: StickyNote },
     { id: "bangs",    label: "Quick Bangs",      short: "Bangs",   icon: Hash },
     { id: "ai",       label: "AI",               short: "AI",      icon: Sparkles },
     { id: "tips",     label: "Tips & Shortcuts", short: "Tips",    icon: Lightbulb },
@@ -461,6 +463,9 @@ export default function SettingsPage() {
                         </AnimatedSection>
                         <AnimatedSection active={activeSection === "commands"}>
                             <CommandsSection onUnsavedChange={setHasUnsaved} />
+                        </AnimatedSection>
+                        <AnimatedSection active={activeSection === "snippets"}>
+                            <SnippetsSection onUnsavedChange={setHasUnsaved} />
                         </AnimatedSection>
                         <AnimatedSection active={activeSection === "bangs"}>
                             <QuickBangsSection />

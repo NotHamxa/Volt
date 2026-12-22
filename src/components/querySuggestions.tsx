@@ -302,6 +302,9 @@ const QueryComponent = memo(({
         if ((type === "file" || type === "folder") && path) return getParentFolders(path);
         if (type === "app") return "Application";
         if (type === "setting") return "Setting";
+        if (type === "view") return "Volt";
+        if (type === "snippet") return "Snippet";
+        if (type === "control") return "System";
         if (type === "link" && path) return `Link · ${linkHost(path)}`;
         if (type === "commandOpen" || type === "commandConfirmOpen") return "Command (opens terminal)";
         if (type === "command" || type === "commandConfirm") return "Command";
@@ -833,6 +836,12 @@ export default function QuerySuggestions({ query, clearQuery, logoMap }: IQueryS
             case "location": window.file.openInExplorer(diskPath(item)); break;
             case "copyPath": navigator.clipboard.writeText(diskPath(item)); break;
             case "copyFile": window.file.copyFileToClipboard(path); break;
+            // A link's address and a command's script both live in `path`.
+            case "copyLink":
+            case "copyText":
+            case "copyCommand": navigator.clipboard.writeText(path); break;
+            case "editSnippet": navigate("/settings?section=snippets"); break;
+            case "editCommand": navigate("/settings?section=commands"); break;
         }
     }, [activate, recordChoice, navigate, openBrowser]);
 

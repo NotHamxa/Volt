@@ -35,6 +35,9 @@ const TYPE_WEIGHT = {
     commandConfirm: 0.97,
     commandConfirmOpen: 0.97,
     setting: 0.94,
+    view: 0.98,
+    snippet: 0.97,
+    control: 0.96,
     // A pinned link was put there on purpose, like an app.
     link: 0.96,
     folder: 0.9,
@@ -275,7 +278,7 @@ function collect(top, items, nq) {
  * kind: where a result lands depends only on how well it matches and how much
  * it gets used.
  */
-export function processSearchQuery(appCache, commandsCache, cachedFolderData, usage, query, filters, now = Date.now(), links = []) {
+export function processSearchQuery(appCache, commandsCache, cachedFolderData, usage, query, now = Date.now(), links = [], snippets = []) {
     const q = normaliseString(query).trim();
     if (!q) return { results: [] };
 

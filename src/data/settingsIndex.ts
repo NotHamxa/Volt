@@ -1,5 +1,5 @@
 export type SettingsSectionId =
-    "settings" | "keys" | "apps" | "links" | "folders" | "commands" | "bangs" | "ai" | "tips" | "about";
+    "settings" | "keys" | "apps" | "links" | "folders" | "commands" | "snippets" | "bangs" | "ai" | "tips" | "about";
 
 export type SettingsEntry = {
     section: SettingsSectionId;
@@ -89,6 +89,11 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
     },
 
     // ── Commands ─────────────────────────────────────────────────────────
+    {
+        section: "snippets", title: "Snippets",
+        hint: "Saved text that opens as a card you can copy from",
+        keywords: ["snippet", "text", "template", "address", "bank details", "canned reply", "paste"],
+    },
     {
         section: "commands", title: "Custom Commands",
         hint: "Scripts and shell commands you can run from search",

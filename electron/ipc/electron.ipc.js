@@ -1,6 +1,9 @@
 import { app, ipcMain, shell } from "electron";
 import { getGoogleSuggestions } from "../universal/autoSuggestion.js";
-import { processSearchQuery, normaliseString } from "../universal/search.js";
+import { processSearchQuery, normaliseString, controlCommand, RESULT_LIMIT } from "../universal/search.js";
+import { typedPathResults } from "../universal/typedPath.js";
+import { quickAnswer } from "../universal/quickAnswer.js";
+import { readSnippets } from "../universal/snippets.js";
 import { clearUsage, loadUsage, recordChoice, recordUse } from "../universal/usage.js";
 import { showNotification } from "../universal/notification.js";
 import { checkForUpdates } from "../universal/updater.js";
@@ -62,6 +65,7 @@ export function registerElectronIpc({ hideMainWindow, cache, store }) {
             query,
             Date.now(),
             readLinks(store),
+            readSnippets(store),
         );
         // A sum, a conversion, a time or a date: worked out rather than
         // found, so it sits above everything that was.

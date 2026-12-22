@@ -65,6 +65,36 @@ contextBridge.exposeInMainWorld("electron", {
     getUpdateModalInfo:()=>ipcRenderer.invoke("get-update-modal-info"),
     updateModalSeen: () => ipcRenderer.send("update-modal-seen"),
 });
+contextBridge.exposeInMainWorld("ocr", {
+    state: () => ipcRenderer.invoke("ocr-state"),
+    setEngine: (engine) => ipcRenderer.invoke("ocr-set-engine", engine),
+    install: (pack) => ipcRenderer.invoke("ocr-install", pack),
+    cancelInstall: () => ipcRenderer.invoke("ocr-cancel-install"),
+    remove: (pack) => ipcRenderer.invoke("ocr-remove", pack),
+    onDownloadProgress: (callback) => listen("ocr-download-progress", callback),
+});
+contextBridge.exposeInMainWorld("controls", {
+    get: (kind) => ipcRenderer.invoke("controls-get", kind),
+    set: (kind, level) => ipcRenderer.invoke("controls-set", kind, level),
+    toggleMute: () => ipcRenderer.invoke("controls-toggle-mute"),
+    media: (key) => ipcRenderer.invoke("controls-media", key),
+});
+contextBridge.exposeInMainWorld("snippets", {
+    list: () => ipcRenderer.invoke("snippets-list"),
+    save: (snippet) => ipcRenderer.invoke("snippets-save", snippet),
+    remove: (id) => ipcRenderer.invoke("snippets-remove", id),
+    show: (id) => ipcRenderer.invoke("snippets-show", id),
+});
+contextBridge.exposeInMainWorld("clips", {
+    list: (query) => ipcRenderer.invoke("clipboard-history-list", query),
+    detail: (id) => ipcRenderer.invoke("clipboard-history-detail", id),
+    use: (id, paste) => ipcRenderer.invoke("clipboard-history-use", id, paste),
+    remove: (id) => ipcRenderer.invoke("clipboard-history-remove", id),
+    setPinned: (id, pinned) => ipcRenderer.invoke("clipboard-history-pin", id, pinned),
+    clear: (everything) => ipcRenderer.invoke("clipboard-history-clear", everything),
+    setEnabled: (enabled) => ipcRenderer.invoke("clipboard-history-set-enabled", enabled),
+    onChanged: (callback) => listen("clipboard-history-changed", callback),
+});
 contextBridge.exposeInMainWorld("file",{
     searchFilesAndFolders: (baseDir, query) => ipcRenderer.invoke('search-files', baseDir, query),
     openPath:(path) => ipcRenderer.send('open-path', path),

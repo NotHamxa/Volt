@@ -37,6 +37,21 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
         keywords: ["autostart", "boot", "login", "start with windows"],
     },
     {
+        section: "settings", title: "Text from Screen", anchor: "text-recognition",
+        hint: "Choose what reads text from a snip, and download better readers",
+        keywords: ["ocr", "text recognition", "screenshot text", "tesseract", "pp-ocr", "copy text", "snip"],
+    },
+    {
+        section: "settings", title: "Ask AI in File Explorer", anchor: "explorer-ask-ai",
+        hint: "Show Ask AI when you right-click a file or folder",
+        keywords: ["explorer", "right click", "context menu", "shell", "ai", "files"],
+    },
+    {
+        section: "settings", title: "Clipboard History", anchor: "clipboard-history",
+        hint: "Remember what you copy, and clear what's been saved",
+        keywords: ["clipboard", "copy", "paste", "history", "clips", "privacy"],
+    },
+    {
         section: "settings", title: "Clear History", anchor: "clear-history",
         hint: "Delete recent searches and usage statistics",
         keywords: ["delete", "recent", "usage", "privacy", "wipe"],

@@ -155,6 +155,40 @@ function getSuggestedFolders() {
 
 const settingsIndex = settings.map(s => index({ ...s }));
 
+// Volt's own views, reachable by name like anything else. `path` is the route.
+const viewsIndex = [
+    { name: "Clipboard History", type: "view", path: "/clipboard" },
+    // "action:" runs one of the global actions instead of opening a page.
+    { name: "Screenshot to AI", type: "view", path: "action:ai-screenshot" },
+    { name: "Copy Text from Screen", type: "view", path: "action:screen-text" },
+    { name: "Manage Snippets", type: "view", path: "/settings?section=snippets" },
+].map(index);
+
+// The system's own dials and buttons. `path` says which; the two with a level
+// are drawn as sliders. `also` is what else people call them.
+const controlsIndex = [
+    { name: "Volume", type: "control", path: "volume", also: ["sound", "audio", "speaker", "louder", "quieter"] },
+    { name: "Brightness", type: "control", path: "brightness", also: ["screen brightness", "display brightness", "dim", "brighter"] },
+    { name: "Mute / Unmute", type: "control", path: "mute", also: ["silence", "unmute"] },
+    { name: "Play / Pause", type: "control", path: "media:playpause", also: ["music", "resume", "media"] },
+    { name: "Next Track", type: "control", path: "media:next", also: ["skip", "next song"] },
+    { name: "Previous Track", type: "control", path: "media:previous", also: ["back", "last song", "previous song"] },
+].map(control => ({ ...index(control), alsoIndexed: control.also.map(name => index({ name })) }));
+
+const CONTROL_LEVEL = /^(vol(?:ume)?|sound|audio|bright(?:ness)?|screen brightness)\s*(?:to\s+|at\s+|=\s*)?(\d{1,3})\s*%?$/i;
+
+/**
+ * "volume 40", "brightness 75%": a control with the level it should go to,
+ * or null. Kept apart from ranking, since no name contains the number.
+ */
+export function controlCommand(query) {
+    const match = CONTROL_LEVEL.exec(String(query ?? "").trim());
+    if (!match) return null;
+    const level = Math.min(100, Number(match[2]));
+    const brightness = /bright/i.test(match[1]);
+    return { name: brightness ? "Brightness" : "Volume", type: "control", path: brightness ? "brightness" : "volume", detail: String(level) };
+}
+
 // ─── simple lookups kept for direct IPC callers ──────────────────────────────
 
 export function searchApps(appCache, query) {

@@ -21,7 +21,23 @@ import {
     Globe,
     Search,
     SearchX,
-    Sparkles
+    Sparkles,
+    Calculator,
+    Ruler,
+    Coins,
+    Clock,
+    CalendarDays,
+    ClipboardList,
+    Camera,
+    ScanText,
+    StickyNote,
+    Volume2,
+    VolumeX,
+    Sun,
+    Play,
+    SkipForward,
+    SkipBack,
+    type LucideIcon
 } from "lucide-react";
 import { FaRegFilePdf, FaRegFileWord, FaRegFilePowerpoint, FaFolderOpen } from "react-icons/fa6";
 import {
@@ -286,6 +302,23 @@ const QueryComponent = memo(({
         }
         if (type === "setting") {
             return <Bolt size={24} />;
+        }
+        if (type === "snippet") {
+            return <StickyNote size={22} className="text-tone-500" />;
+        }
+        if (type === "control") {
+            const ControlIcon = path === "mute" ? VolumeX
+                : path === "media:next" ? SkipForward
+                    : path === "media:previous" ? SkipBack
+                        : Play;
+            return <ControlIcon size={22} className="text-tone-500" />;
+        }
+        if (type === "view") {
+            const ViewIcon = path === "action:ai-screenshot" ? Camera
+                : path === "action:screen-text" ? ScanText
+                    : path?.startsWith("/settings") ? StickyNote
+                        : ClipboardList;
+            return <ViewIcon size={22} className="text-tone-500" />;
         }
         if (type === "link" && path) {
             return <LinkFavicon url={path} />;

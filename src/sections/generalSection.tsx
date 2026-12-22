@@ -3,6 +3,7 @@ import { Check, AlertTriangle, ClipboardList, History, MousePointerClick, Power,
 import { SettingCard, DeleteHistorySection, ResetAppData } from "@/components/settingsCard.tsx";
 import { SectionLead, GroupLabel, Toggle } from "@/components/settingsLayout.tsx";
 import { useTheme, ThemeChoice } from "@/theme.tsx";
+import OcrSettings from "@/components/ocrSettings.tsx";
 
 const THEME_OPTIONS: Array<{ id: ThemeChoice; label: string; icon: typeof Monitor }> = [
     { id: "system", label: "System", icon: Monitor },
@@ -108,6 +109,34 @@ export default function GeneralSettingsSection() {
                             <Check size={12} className="text-green-400/70" />
                         </div>
                     </div>
+                </SettingCard>
+
+                <SettingCard
+                    anchor="clipboard-history"
+                    icon={ClipboardList}
+                    title="Clipboard History"
+                    description="Remember the text and images you copy so you can paste them again. Kept on this computer only, and anything a password manager marks as private is skipped."
+                >
+                    <div className="flex items-center gap-2">
+                        <button
+                            onClick={clearClipboardHistory}
+                            className="h-7 px-2.5 rounded-md border border-line-080 text-11.5 text-tone-450 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                        >
+                            Clear
+                        </button>
+                        <Toggle checked={clipboardHistory} onChange={() => toggleClipboardHistory(!clipboardHistory)} />
+                    </div>
+                </SettingCard>
+
+                <OcrSettings />
+
+                <SettingCard
+                    anchor="explorer-ask-ai"
+                    icon={MousePointerClick}
+                    title="Ask AI in File Explorer"
+                    description="Adds Ask AI to the right-click menu of files and folders. On Windows 11 it's under Show more options."
+                >
+                    <Toggle checked={explorerMenu} onChange={() => toggleExplorerMenu(!explorerMenu)} />
                 </SettingCard>
 
                 <div className="pt-7">

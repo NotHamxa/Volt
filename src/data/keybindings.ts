@@ -26,6 +26,21 @@ export const BINDINGS: Binding[] = [
         label: "Open Volt",
         description: "Summon the launcher from anywhere. Needs at least two keys.",
     },
+    {
+        id: "ai-selection", group: "Global", global: true, editable: true, default: "Ctrl+Alt+Space",
+        label: "Ask AI about selection",
+        description: "Takes the text or files selected in any app and offers what to do with them.",
+    },
+    {
+        id: "ai-screenshot", group: "Global", global: true, editable: true, default: "Ctrl+Alt+S",
+        label: "Screenshot to AI",
+        description: "Snip part of the screen and start a chat about it.",
+    },
+    {
+        id: "screen-text", group: "Global", global: true, editable: true, default: "Ctrl+Alt+T",
+        label: "Copy text from screen",
+        description: "Snip part of the screen and pick the lines of text you want from a card.",
+    },
 
     {
         id: "open-settings", group: "Navigation", editable: true, default: "Ctrl+H",

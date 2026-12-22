@@ -31,7 +31,12 @@
       "!electron/Assets/appLogo2.png",
       "!electron/Assets/appLogo2Cropped.png",
       "!node_modules/@anthropic-ai/claude-agent-sdk-*/**",
-      "!node_modules/.pnpm/@anthropic-ai+claude-agent-sdk-*/**"
+      "!node_modules/.pnpm/@anthropic-ai+claude-agent-sdk-*/**",
+      "!**/node_modules/tesseract.js-core/*.wasm.js",
+      "!**/node_modules/tesseract.js-core/*-lstm.*",
+      "!**/node_modules/tesseract.js/dist/**",
+      "!**/node_modules/tesseract.js/docs/**",
+      "!**/node_modules/tesseract.js/examples/**"
     ],
     "directories": {
       "output": "release",
@@ -56,6 +61,9 @@
         "owner": "NotHamxa",
         "repo": "volt"
       }
+    ],
+    "asarUnpack": [
+      "electron/Assets/tessdata/**"
     ]
   },
   "dependencies": {
@@ -67,6 +75,7 @@
     "extract-file-icon": "^0.3.2",
     "jimp": "^1.6.1",
     "psl": "^1.15.0",
+    "tesseract.js": "7.0.0",
     "xml2js": "^0.6.2"
   },
   "devDependencies": {

@@ -373,6 +373,49 @@ declare global {
             get: (key: string) => Promise<string>;
             clear: () => void;
         };
+        /** Which reader "Copy text from screen" uses, and the downloads two of them need. */
+        ocr: {
+            state: () => Promise<OcrState>;
+            /** Ignored for a reader whose files aren't downloaded yet. */
+            setEngine: (engine: OcrEngine) => Promise<OcrState>;
+            /** Downloads a reader's files, then selects it. */
+            install: (pack: OcrPack) => Promise<{ ok: boolean; detail?: string; state: OcrState }>;
+            cancelInstall: () => Promise<void>;
+            remove: (pack: OcrPack) => Promise<OcrState>;
+            onDownloadProgress: (callback: (progress: { pack: OcrPack; done: number; total: number }) => void) => () => void;
+        };
+        /** The system's volume, screen brightness and media keys. */
+        controls: {
+            get: (kind: LevelControl) => Promise<ControlLevel>;
+            /** Sets a level from 0 to 100, and answers with where that left it. */
+            set: (kind: LevelControl, level: number) => Promise<ControlLevel>;
+            toggleMute: () => Promise<ControlLevel>;
+            /** Presses a media key and hides Volt. */
+            media: (key: "playpause" | "next" | "previous" | "stop") => Promise<boolean>;
+        };
+        /** Saved pieces of text, shown in a card in the corner of the screen when picked. */
+        snippets: {
+            list: () => Promise<Snippet[]>;
+            /** Adds one, or replaces the one with the same id. Null if it has no name or no text. */
+            save: (snippet: { id?: string; name: string; text: string }) => Promise<Snippet | null>;
+            remove: (id: string) => Promise<Snippet[]>;
+            /** Opens the snippet's card and hides Volt. False if it no longer exists. */
+            show: (id: string) => Promise<boolean>;
+        };
+        /** Clipboard history: what has been copied, newest first, pinned on top. */
+        clips: {
+            list: (query: string) => Promise<{ enabled: boolean; items: ClipItem[] }>;
+            /** All of one entry: its full text, or its image as a data URL. */
+            detail: (id: string) => Promise<ClipDetail | null>;
+            /** Puts it back on the clipboard; with `paste`, also into the window Volt was opened over. */
+            use: (id: string, paste: boolean) => Promise<boolean>;
+            remove: (id: string) => Promise<void>;
+            setPinned: (id: string, pinned: boolean) => Promise<void>;
+            /** Forgets unpinned entries; with `everything`, pinned ones too. */
+            clear: (everything?: boolean) => Promise<void>;
+            setEnabled: (enabled: boolean) => Promise<boolean>;
+            onChanged: (callback: () => void) => () => void;
+        };
         apps:{
             searchApps: (query: string) => Promise<SearchQueryT[]>;
             searchSettings: (query: string) => Promise<SearchQueryT[]>;

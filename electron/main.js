@@ -379,7 +379,28 @@ const createWindow = async () => {
     });
 };
 
+// "--volt-ocr-test=<png>" reads the text in an image with a packaged build's
+// own readers and prints what it found, then exits. It's how a build is
+// checked before it ships: the readers load very differently once packed.
+// "--volt-ocr-engine=<name>" picks the reader; the default is the bundled one.
+const ocrTestImage = process.argv.find(arg => arg.startsWith("--volt-ocr-test="))?.slice("--volt-ocr-test=".length);
+
 app.whenReady().then(async () => {
+    if (ocrTestImage) {
+        const result = { image: ocrTestImage };
+        try {
+            const { readSnip } = await import("./universal/textRecognition.js");
+            const engine = process.argv.find(arg => arg.startsWith("--volt-ocr-engine="))?.slice("--volt-ocr-engine=".length) ?? "tesseract";
+            const started = Date.now();
+            Object.assign(result, await readSnip(fs.readFileSync(ocrTestImage), store, engine), { ms: Date.now() - started });
+        } catch (err) {
+            result.error = String(err?.stack ?? err);
+        }
+        console.log("VOLT_OCR_TEST " + JSON.stringify(result));
+        app.exit(result.error ? 1 : 0);
+        return;
+    }
+
     handleIconProtocol(cache);
     initWindowFocusTracker();
     await createWindow();

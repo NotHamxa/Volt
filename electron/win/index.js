@@ -26,7 +26,12 @@ export { executeUserCommand } from "./cmd.js";
 
 // File-level OS integrations.
 export { openFileWith } from "./openFileWith.js";
-export { copyFileToClipboard } from "./clipboard.js";
+export { copyFileToClipboard, copyFilesToClipboard } from "./clipboard.js";
+export { setExplorerMenu } from "./explorerMenu.js";
+export { recognizeText } from "./ocr.js";
+
+// Volume, screen brightness and the media keys.
+export { getVolume, setVolume, toggleMute, getBrightness, setBrightness, pressMediaKey } from "./systemControls.js";
 
 // Foreground-window tracking (restore focus to the previous app when Volt hides).
 export {

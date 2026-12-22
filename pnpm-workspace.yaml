@@ -5,6 +5,7 @@ allowBuilds:
   esbuild: true
   extract-file-icon: true
   lzma-native: true
+  tesseract.js: false
 
 minimumReleaseAgeExclude:
   - '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.306'

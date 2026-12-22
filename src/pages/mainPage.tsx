@@ -148,7 +148,7 @@ export default function MainLayout({ inputRef, query, setQuery, argCommand, argI
                     {/* Ghost text sits behind the input, showing only the part
                         that would be added. The typed portion is rendered
                         invisibly so the suffix lines up with the real caret. */}
-                    {suffix && (
+                    {suffix && !plainInput && (
                         <div
                             aria-hidden
                             className="pointer-events-none absolute inset-0 my-2.5 flex h-9 items-center px-3 text-base md:text-sm"
@@ -167,7 +167,7 @@ export default function MainLayout({ inputRef, query, setQuery, argCommand, argI
                             }
                             // Accept the ghost only when the caret is already at
                             // the end, so ArrowRight still moves normally.
-                            if (e.key === 'ArrowRight' && completion) {
+                            if (e.key === 'ArrowRight' && completion && !plainInput) {
                                 const el = e.currentTarget;
                                 const atEnd = el.selectionStart === query.length &&
                                               el.selectionEnd === query.length;

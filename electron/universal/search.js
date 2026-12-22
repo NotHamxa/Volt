@@ -235,7 +235,14 @@ class TopResults {
         // strongest candidate, otherwise the most-used item collects the full
         // boost even when its own score has decayed away to nothing. The share
         // is what the user picked for this very query, so it counts for more.
-        const entry = { item, bucket, score: base * typeWeight * usageBoost(frecency, share), seq: this.seq++ };
+        const entry = {
+            item,
+            dedupe,
+            // One you've picked for this query before is no longer a guess.
+            loose: base <= TIER.SUBSEQUENCE && share === 0,
+            score: base * typeWeight * usageBoost(frecency, share),
+            seq: this.seq++,
+        };
 
         if (full && rank(entry, top[RESULT_LIMIT - 1]) >= 0) return;
         // Overlapping indexed folders (or a suggested folder that is also

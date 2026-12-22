@@ -115,6 +115,15 @@ const showMainWindow = () => {
     }, 50);
 };
 let hidingWindow = false;
+/**
+ * `restoreFocus` says what should have the foreground afterwards:
+ *   true    the app Volt was opened over, handed back explicitly (Esc, the
+ *           hotkey, a paste into it);
+ *   "soft"  whatever Windows promotes next. For when Volt has just opened
+ *           something: that window should end up in front, and explicitly
+ *           re-raising the old one could land on top of it;
+ *   false   nothing: something else is about to take the front by itself.
+ */
 const hideMainWindow = (restoreFocus = true) => {
     // aiMode is deliberately not checked here: it only suppresses the *blur*
     // auto-hide (handled in the blur listener). An explicit hide, the hotkey,
@@ -130,7 +139,7 @@ const hideMainWindow = (restoreFocus = true) => {
     if (restoreFocus && mainWindow.isVisible()) mainWindow.minimize();
     mainWindow.hide();
     mainWindow.webContents.send('window-blurred');
-    if (restoreFocus) restoreForegroundWindow();
+    if (restoreFocus === true) restoreForegroundWindow();
     hidingWindow = false;
 };
 const handleWindowLock = ()=>{
@@ -322,6 +331,11 @@ app.whenReady().then(async () => {
     initWindowFocusTracker();
     await createWindow();
     createNotificationWindow();
+    const clipboardHistory = new ClipboardHistory();
+    clipboardHistory.load();
+    if (clipboardHistoryEnabled(store)) clipboardHistory.start();
+    // Changes are saved a moment after they happen; don't lose the last one.
+    app.on("before-quit", () => clipboardHistory.flush());
     registerIpc({
         mainWindow,
         hideMainWindow,
@@ -330,6 +344,7 @@ app.whenReady().then(async () => {
         folderWatcher,
         store,
         launchHotkeys,
+        clipboardHistory,
     });
 
     // Lightweight sync setup so we can hide the window + register the

@@ -84,7 +84,7 @@ export function registerElectronIpc({ hideMainWindow, cache, store }) {
     });
 
     ipcMain.on("open-external", (_, url) => {
-        if (openExternalSafely(url, EXTERNAL_SCHEMES)) hideMainWindow();
+        if (openExternalSafely(url, EXTERNAL_SCHEMES)) hideMainWindow("soft");
     });
 
     ipcMain.handle("get-loading-cache-status", () => {
@@ -96,7 +96,7 @@ export function registerElectronIpc({ hideMainWindow, cache, store }) {
     });
 
     ipcMain.on("execute-cmd", (_, cmd) => {
-        if (executeUserCommand(cmd)) hideMainWindow();
+        if (executeUserCommand(cmd)) hideMainWindow("soft");
     });
 
     ipcMain.on("open-uninstall", async () => {

@@ -276,26 +276,6 @@ const QueryComponent = memo(({
         }
     }, [isAppPinned, item, pinApp, unPinApp]);
 
-    const handleOpenAsAdmin = useCallback(async () => {
-        await window.apps.openApp(item, true);
-    }, [item]);
-
-    const handleOpenInExplorer = useCallback(() => {
-        if (path) window.file.openInExplorer(path);
-    }, [path]);
-
-    const handleCopyPath = useCallback(async () => {
-        if (path) await navigator.clipboard.writeText(path);
-    }, [path]);
-
-    const handleOpenWith = useCallback(async () => {
-        if (path) window.file.openFileWith(path);
-    }, [path]);
-
-    const handleCopyFile = useCallback(() => {
-        if (path) window.file.copyFileToClipboard(path);
-    }, [path]);
-
     const icon = useMemo(() => {
         if (type === "app") {
             return logo ? (
@@ -855,8 +835,9 @@ export default function QuerySuggestions({ query, clearQuery, logoMap }: IQueryS
             case "open": activate(item); break;
             case "admin": recordChoice(item); window.apps.openApp(item, true); break;
             case "openWith": window.file.openFileWith(path); break;
-            case "location": window.file.openInExplorer(path); break;
-            case "copyPath": navigator.clipboard.writeText(path); break;
+            // An app is found through its shortcut or exe, not always `path`.
+            case "location": window.file.openInExplorer(diskPath(item)); break;
+            case "copyPath": navigator.clipboard.writeText(diskPath(item)); break;
             case "copyFile": window.file.copyFileToClipboard(path); break;
         }
     }, [activate, recordChoice]);

@@ -33,12 +33,12 @@ export function registerFilesIpc({
 
     ipcMain.on("open-path", async (_, filePath) => {
         await shell.openPath(filePath);
-        hideMainWindow();
+        hideMainWindow("soft");
     });
 
     ipcMain.on("open-in-explorer", (_, filePath) => {
         shell.showItemInFolder(filePath);
-        hideMainWindow();
+        hideMainWindow("soft");
     });
 
     ipcMain.on("open-file-with", async (_, filePath) => {

@@ -131,7 +131,7 @@ export function registerAppsIpc({
 
     ipcMain.handle("launch-app", async (_, app, admin = false) => {
         const opened = await launchApp(app, admin);
-        if (opened) hideMainWindow();
+        if (opened) hideMainWindow("soft");
         return opened;
     });
 
@@ -161,7 +161,7 @@ export function registerAppsIpc({
             }
         }
         const result = await executeCommand(command, values);
-        if (result?.ok) hideMainWindow();
+        if (result?.ok) hideMainWindow("soft");
         return result ?? { ok: false, detail: "No result" };
     });
 

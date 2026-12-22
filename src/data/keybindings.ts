@@ -36,6 +36,10 @@ export const BINDINGS: Binding[] = [
         label: "Switch to AI", description: "Carries whatever you've typed into the chat.",
     },
     {
+        id: "open-clipboard", group: "Navigation", editable: true, default: "Ctrl+Shift+V",
+        label: "Clipboard history", description: "Shows what you've copied lately. Press it again to go back.",
+    },
+    {
         id: "dismiss", group: "Navigation", editable: false, default: "Escape",
         label: "Back / dismiss", description: "Steps back a level, then hides the window.",
     },

@@ -135,8 +135,9 @@ export default function App() {
         const path = new URL(window.location.hash.slice(1) || '/', 'volt://app').pathname;
         if (path === '/settings' || path === '/ai') return;
 
-        if (path === '/all') {
-            navigate(`/all?query=${encodeURIComponent(query)}`, { replace: true });
+        if (path === '/all' || path === '/clipboard') {
+            // These views filter with the search box instead of leaving for results.
+            navigate(`${path}?query=${encodeURIComponent(query)}`, { replace: true });
         } else if (query.trim()) {
             navigate(`/search?query=${encodeURIComponent(query)}`, { replace: true });
         } else {
@@ -237,6 +238,17 @@ export default function App() {
                 leaveSettingsThen(locationRef.current, () => {
                     setQuery("");
                     navigate('/ai');
+                });
+                return;
+            }
+            const openClipboard = getBinding("open-clipboard");
+            if (matchesCombo(e, openClipboard) && usableHere(openClipboard) && !argCommandRef.current) {
+                e.preventDefault();
+                const onClipboard = locationRef.current === '/clipboard';
+                leaveSettingsThen(locationRef.current, () => {
+                    setQuery("");
+                    navigate(onClipboard ? '/' : '/clipboard', { replace: true });
+                    setTimeout(() => inputRef.current?.focus(), 0);
                 });
                 return;
             }

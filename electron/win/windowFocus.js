@@ -4,10 +4,17 @@ let ps = null;
 let psReady = false;
 let outputBuffer = '';
 let pendingHwndResolve = null;
+// Callers waiting on tagged answers ("SEQ:12", "SEL:True", "FG:chrome"), a
+// queue per tag: the helper answers in the order it was asked.
+const pendingTagged = new Map();
 let lastForeignHwnd = null;
 let ownHwnd = null;
+// Goes up each time a helper is started, so code that taught the last one
+// something (extra types) knows to teach the new one.
+let generation = 0;
 
 export function initWindowFocusTracker() {
+    generation++;
     ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-NoExit', '-Command', '-'], {
         stdio: ['pipe', 'pipe', 'ignore'],
         windowsHide: true,
@@ -27,6 +34,13 @@ export function initWindowFocusTracker() {
                 continue;
             }
 
+            // Tagged, so a clipboard counter is never mistaken for a window handle.
+            const tagged = /^([A-Z]{2,3}):(.*)$/.exec(trimmed);
+            if (tagged) {
+                pendingTagged.get(tagged[1])?.shift()?.resolve(tagged[2]);
+                continue;
+            }
+
             if (pendingHwndResolve) {
                 const hwnd = parseInt(trimmed, 10);
                 if (!isNaN(hwnd) && hwnd > 0) {
@@ -40,6 +54,8 @@ export function initWindowFocusTracker() {
     ps.on('exit', () => {
         psReady = false;
         ps = null;
+        for (const queue of pendingTagged.values()) for (const waiting of queue) waiting.resolve(null);
+        pendingTagged.clear();
     });
 
     // The blank line after the closing "@ is load-bearing: PowerShell reading
@@ -55,6 +71,7 @@ public class VoltWin32 {
     [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int dwProcessId);
 }
 "@
+
 Write-Output "READY"
 `);
 }

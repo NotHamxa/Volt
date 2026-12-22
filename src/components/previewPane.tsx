@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AppWindowIcon, Bolt, CodeXml, File, Folder, Globe, Sparkles, type LucideIcon } from "lucide-react";
+import { AppWindowIcon, Bolt, ClipboardList, CodeXml, Equal, File, Folder, Globe, SlidersHorizontal, Sparkles, StickyNote, type LucideIcon } from "lucide-react";
 import { COMMAND_TYPES, previewActions, type PreviewActionId } from "@/components/previewActions.ts";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import { SearchQueryT } from "@/interfaces/searchQuery.ts";
@@ -158,6 +158,10 @@ export default function PreviewPane({ item, logo, fileIcon, activeAction, onActi
     else if (isCommand) { Icon = CodeXml; kindLabel = type.endsWith("Open") ? "Command · opens a terminal" : "Command"; }
     else if (type === "askAi") { Icon = Sparkles; kindLabel = "Ask AI"; }
     else if (type === "link") { Icon = Globe; kindLabel = "Pinned link"; }
+    else if (type === "view") { Icon = ClipboardList; kindLabel = "Volt"; }
+    else if (type === "snippet") { Icon = StickyNote; kindLabel = "Snippet"; }
+    else if (type === "control") { Icon = SlidersHorizontal; kindLabel = "System control"; }
+    else if (type === "answer") { Icon = Equal; kindLabel = [item.source, item.detail].filter(Boolean).join(" · "); }
     else if (type === "webSearch" || type === "webSuggestion") { Icon = Globe; kindLabel = `Web · ${item.source ?? "link"}`; }
 
     // A real thumbnail when Windows can draw one (images, video…), otherwise

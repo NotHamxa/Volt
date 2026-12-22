@@ -395,8 +395,139 @@ const QueryComponent = memo(({
         prevProps.pinApp === nextProps.pinApp &&
         prevProps.unPinApp === nextProps.unPinApp &&
         prevProps.onContextMenuOpenChange === nextProps.onContextMenuOpenChange &&
-        prevProps.onRequestRunCommand === nextProps.onRequestRunCommand &&
-        prevProps.onChosen === nextProps.onChosen
+        prevProps.onAction === nextProps.onAction
+    );
+});
+
+const ANSWER_ICONS: Record<NonNullable<SearchQueryT["kind"]>, LucideIcon> = {
+    calc: Calculator,
+    unit: Ruler,
+    currency: Coins,
+    time: Clock,
+    date: CalendarDays,
+};
+
+/**
+ * A worked-out answer: a sum, a conversion, a time somewhere else. Taller
+ * than a result row because it's read rather than recognised: how the query
+ * was understood sits above the answer, so a misreading is obvious.
+ */
+const AnswerRow = memo(({ item, highlighted, onAction }: {
+    item: SearchQueryT;
+    highlighted: boolean;
+    onAction: (id: PreviewActionId, item: SearchQueryT) => void;
+}) => {
+    const Icon = ANSWER_ICONS[item.kind ?? "calc"] ?? Calculator;
+    return (
+        <button
+            onClick={() => onAction("open", item)}
+            tabIndex={0}
+            className={`cursor-pointer flex items-center justify-between py-2 px-3 mb-1 rounded-lg select-none transition-colors duration-150 gap-3 w-full border border-line-070 hover:bg-fill-100 ${
+                highlighted ? "bg-fill-100" : "bg-fill-030"
+            }`}
+        >
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+                <span className="shrink-0 w-6 h-6 flex items-center justify-center">
+                    <Icon size={20} strokeWidth={1.75} className="text-tone-400" />
+                </span>
+                <div className="min-w-0 text-left">
+                    {item.detail && <div className="text-11 text-tone-400 truncate leading-normal">{item.detail}</div>}
+                    <div className="text-15 font-medium text-tone-850 truncate leading-snug">{item.name}</div>
+                </div>
+            </div>
+            <div className="shrink-0 ml-auto text-right">
+                <div className="text-12 text-tone-500 opacity-70 leading-normal">{item.source}</div>
+                <div className={`text-10 text-tone-300 leading-normal transition-opacity ${highlighted ? "opacity-100" : "opacity-0"}`}>
+                    Enter to copy
+                </div>
+            </div>
+        </button>
+    );
+});
+
+/** The controls that have a level, drawn as a slider instead of a plain row. */
+const levelControl = (item: SearchQueryT | undefined): LevelControl | null =>
+    item?.type === "control" && (item.path === "volume" || item.path === "brightness") ? item.path : null;
+
+const LEVEL_STEP = 5;
+
+/**
+ * Volume or brightness: a row you adjust rather than open. Left and Right
+ * move it while it's highlighted, and the bar takes a click or a drag.
+ */
+const ControlRow = memo(({ item, highlighted, state, onSet, onAction }: {
+    item: SearchQueryT;
+    highlighted: boolean;
+    /** Undefined until the current level has been read. */
+    state: ControlLevel | undefined;
+    onSet: (kind: LevelControl, level: number) => void;
+    onAction: (id: PreviewActionId, item: SearchQueryT) => void;
+}) => {
+    const kind = item.path as LevelControl;
+    const barRef = useRef<HTMLDivElement>(null);
+    const dragging = useRef(false);
+    const muted = kind === "volume" && !!state?.muted;
+    const Icon = kind === "brightness" ? Sun : muted ? VolumeX : Volume2;
+    // A number typed after the name ("volume 40") is where Enter will put it.
+    const target = item.detail ? Number(item.detail) : null;
+
+    const levelAt = (clientX: number) => {
+        const box = barRef.current?.getBoundingClientRect();
+        if (!box || !box.width) return null;
+        return Math.round(Math.max(0, Math.min(1, (clientX - box.left) / box.width)) * 100);
+    };
+    const drag = (e: React.PointerEvent) => {
+        const level = levelAt(e.clientX);
+        if (level !== null) onSet(kind, level);
+    };
+
+    const hint = !highlighted || !state?.supported ? ""
+        : target !== null ? `Enter to set ${target}%`
+            : kind === "volume" ? `← → to adjust, Enter to ${muted ? "unmute" : "mute"}`
+                : "← → to adjust";
+
+    return (
+        <div
+            onClick={() => { if (target !== null) onAction("open", item); }}
+            className={`flex items-center justify-between py-2 px-3 rounded-lg select-none transition-colors duration-150 gap-3 w-full ${
+                highlighted ? "bg-fill-100" : "bg-transparent"
+            }`}
+        >
+            <div className="flex items-center gap-2 min-w-0 shrink-0">
+                <span className="shrink-0 w-6 h-6 flex items-center justify-center">
+                    <Icon size={20} strokeWidth={1.75} className="text-tone-500" />
+                </span>
+                <Label className="block truncate leading-normal">{item.name}</Label>
+                {hint && <span className="text-10.5 text-tone-300 truncate">{hint}</span>}
+            </div>
+            {state && !state.supported ? (
+                <span className="shrink-0 text-12 text-tone-350">
+                    {kind === "brightness" ? "This screen's brightness isn't set by Windows" : "No sound device"}
+                </span>
+            ) : (
+                <div className="flex items-center gap-2.5 flex-1 min-w-0 justify-end">
+                    {/* Taller than the bar it draws, so it's easy to hit. */}
+                    <div
+                        ref={barRef}
+                        onPointerDown={e => { dragging.current = true; e.currentTarget.setPointerCapture(e.pointerId); drag(e); }}
+                        onPointerMove={e => { if (dragging.current) drag(e); }}
+                        onPointerUp={() => { dragging.current = false; }}
+                        onClick={e => e.stopPropagation()}
+                        className="relative flex-1 max-w-56 h-5 flex items-center cursor-pointer"
+                    >
+                        <div className="w-full h-1.5 rounded-full bg-fill-150 overflow-hidden">
+                            <div
+                                className={`h-full rounded-full ${muted ? "bg-tone-300" : "bg-ink/75"}`}
+                                style={{ width: `${state?.level ?? 0}%` }}
+                            />
+                        </div>
+                    </div>
+                    <span className="shrink-0 w-11 text-right text-12 text-tone-600 tabular-nums">
+                        {!state ? "" : muted ? "Muted" : `${state.level}%`}
+                    </span>
+                </div>
+            )}
+        </div>
     );
 });
 
@@ -785,12 +916,85 @@ export default function QuerySuggestions({ query, clearQuery, logoMap }: IQueryS
         enterArgMode(item, initial);
     }, [query, enterArgMode, runOrConfirm]);
 
+    // Where the volume and brightness stand, read when one of them is in the
+    // results and kept in step as they're moved.
+    const [levels, setLevels] = useState<Partial<Record<LevelControl, ControlLevel>>>({});
+    const levelsRef = useRef(levels);
+    useEffect(() => { levelsRef.current = levels; }, [levels]);
+    const shownControls = useMemo(
+        () => [...new Set(results.map(levelControl).filter((kind): kind is LevelControl => kind !== null))].sort().join(","),
+        [results],
+    );
+    useEffect(() => {
+        if (!shownControls) return;
+        let cancelled = false;
+        for (const kind of shownControls.split(",") as LevelControl[]) {
+            window.controls.get(kind).then(state => {
+                if (!cancelled) setLevels(current => ({ ...current, [kind]: state }));
+            });
+        }
+        return () => { cancelled = true; };
+    }, [shownControls]);
+
+    // The bar moves at once; the answer that follows is what was really set.
+    const setLevel = useStableCallback((kind: LevelControl, level: number) => {
+        const wanted = Math.max(0, Math.min(100, Math.round(level)));
+        const known = levelsRef.current[kind];
+        if (known && !known.supported) return;
+        setLevels(current => ({ ...current, [kind]: { ...(current[kind] ?? { supported: true }), level: wanted } }));
+        window.controls.set(kind, wanted).then(state => setLevels(current => ({ ...current, [kind]: state })));
+    });
+
     /** Runs a result the way Enter does. Shared with the preview pane's Open button. */
     const activate = useCallback(async (item: SearchQueryT) => {
         if (COMMAND_TYPES.has(item.type)) {
             runCommandRequest(item);
         } else if (item.type === "webSearch" && webEntry) {
             await openSearch(toHistoryEntry(webEntry.resolved));
+        } else if (item.type === "answer") {
+            // Copied, then out of the way: the answer is wanted somewhere else.
+            await navigator.clipboard.writeText(item.path ?? item.name);
+            window.electron.notify("Copied", item.path ?? item.name);
+            clearQuery();
+            window.electron.hideWindow();
+        } else if (item.type === "control" && item.path) {
+            const kind = levelControl(item);
+            if (kind && item.detail) {
+                // "volume 40": go there.
+                setLevel(kind, Number(item.detail));
+            } else if (kind === "volume" || item.path === "mute") {
+                const state = await window.controls.toggleMute();
+                setLevels(current => ({ ...current, volume: state }));
+                // The slider shows what happened. The plain row has nothing
+                // to show it with, so it says so and gets out of the way.
+                if (item.path === "mute") {
+                    window.electron.notify(state.muted ? "Muted" : "Unmuted", state.supported ? `Volume ${state.level}%` : "No sound device");
+                    clearQuery();
+                    window.electron.hideWindow();
+                }
+            } else if (item.path.startsWith("media:")) {
+                recordChoice(item);
+                clearQuery();
+                await window.controls.media(item.path.slice("media:".length) as "playpause" | "next" | "previous");
+            }
+        } else if (item.type === "snippet" && item.appId) {
+            // Onto the screen as a card, not onto the clipboard: Volt gets
+            // out of the way and the card stays to be copied from.
+            recordChoice(item);
+            clearQuery();
+            await window.snippets.show(item.appId);
+        } else if (item.type === "view" && item.path) {
+            // One of Volt's own pages. The search box empties so the page
+            // starts unfiltered rather than searching for its own name.
+            recordChoice(item);
+            if (item.path.startsWith("action:")) {
+                // Something Volt does rather than somewhere it goes.
+                clearQuery();
+                window.electron.runGlobalAction(item.path.slice("action:".length));
+                return;
+            }
+            navigate(item.path, { replace: true });
+            clearQuery();
         } else if (item.type === "askAi") {
             openAi(item.name);
         } else if (item.type === "webSuggestion") {
@@ -805,7 +1009,19 @@ export default function QuerySuggestions({ query, clearQuery, logoMap }: IQueryS
             recordChoice(item);
             window.file.openPath(item.path);
         }
-    }, [runCommandRequest, webEntry, openAi, openBlockEntry, recordChoice]);
+    }, [runCommandRequest, webEntry, openAi, openBlockEntry, recordChoice, clearQuery, navigate, setLevel]);
+
+    /**
+     * Turns the list into a browser for a folder. The search that led here is
+     * remembered, so Escape comes back to it.
+     */
+    const openBrowser = useCallback((item: SearchQueryT) => {
+        if (!item.path) return;
+        recordChoice(item);
+        setBrowseOrigin(queryRef.current);
+        navigate(`/browse?path=${encodeURIComponent(item.path)}`, { replace: true });
+        clearQuery();
+    }, [recordChoice, navigate, clearQuery]);
 
     const [showPreview, setShowPreview] = useState(false);
     useEffect(() => {
@@ -943,6 +1159,26 @@ export default function QuerySuggestions({ query, clearQuery, logoMap }: IQueryS
             window.removeEventListener("keydown", handleKeyDown);
         };
     }, [handleKeyDown]);
+
+    // Left and Right move a highlighted slider. Caught on the way down, ahead
+    // of the search box, which would otherwise take Right to accept its
+    // greyed-out completion and Left to move the caret.
+    const sliderKind = isContextMenuOpen || pendingCommand ? null : levelControl(allResults[focusedIndex]);
+    useEffect(() => {
+        if (!sliderKind) return;
+        const onArrow = (e: KeyboardEvent) => {
+            if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.ctrlKey || e.altKey || e.metaKey) return;
+            const state = levelsRef.current[sliderKind];
+            if (!state?.supported) return;
+            e.preventDefault();
+            e.stopPropagation();
+            // Shift for a finer step.
+            const step = (e.shiftKey ? 1 : LEVEL_STEP) * (e.key === "ArrowRight" ? 1 : -1);
+            setLevel(sliderKind, state.level + step);
+        };
+        window.addEventListener("keydown", onArrow, true);
+        return () => window.removeEventListener("keydown", onArrow, true);
+    }, [sliderKind, setLevel]);
 
     const pinApp = useStableCallback((app: SearchQueryT) => {
         const current = pinnedAppsRef.current;
@@ -1159,6 +1395,17 @@ export default function QuerySuggestions({ query, clearQuery, logoMap }: IQueryS
                                     key={rowKeys[index]}
                                     ref={el => { itemRefs.current[itemIndex] = el; }}
                                 >
+                                    {item.type === "answer" ? (
+                                        <AnswerRow item={item} highlighted={focusedIndex === itemIndex} onAction={runRowAction} />
+                                    ) : levelControl(item) ? (
+                                        <ControlRow
+                                            item={item}
+                                            highlighted={focusedIndex === itemIndex}
+                                            state={levels[levelControl(item)!]}
+                                            onSet={setLevel}
+                                            onAction={runRowAction}
+                                        />
+                                    ) : (
                                     <QueryComponent
                                         item={item}
                                         highlighted={focusedIndex === itemIndex}

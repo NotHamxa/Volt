@@ -90,8 +90,50 @@ export const tips: Tip[] = [
     {
         id: "filter-results",
         category: "Search",
-        title: "Filter your results",
-        body: "When searching, use the filter button on the right of the search bar to toggle apps, files, folders, settings or commands.",
+        title: "Volume, brightness and music from the search bar",
+        body: "Type volume or brightness and move the slider with Left and Right, or type volume 40 and press Enter. Mute, play / pause, next track and previous track are there too.",
+    },
+    {
+        id: "snippets",
+        category: "Search",
+        title: "Keep text you reuse as snippets",
+        body: "Add an address, bank details or a reply in Settings → Snippets. Search for it by name and it opens as a card in the corner of your screen. Click a line to copy just that line, or Copy all.",
+    },
+    {
+        id: "browse-folder",
+        category: "Files",
+        title: "Look inside a folder without leaving Volt",
+        body: "On any folder result, press Ctrl + Enter or right-click and choose Browse in Volt. Enter goes into a folder, Backspace goes up, Alt + Left and Right go back and forward, and typing filters. Escape returns to your search.",
+    },
+    {
+        id: "ai-selection",
+        category: "Shortcut",
+        title: "Ask AI about what you've selected",
+        body: "Select text in any app, or files in Explorer, and press Ctrl + Alt + Space. Volt offers to fix, rewrite, summarise or explain what you picked, or type your own question. For text, the paste button on the answer puts it back in place of what you selected. Files also have Ask AI in their right-click menu.",
+    },
+    {
+        id: "ai-screenshot",
+        category: "Shortcut",
+        title: "Show the AI part of your screen",
+        body: "Press Ctrl + Alt + S and drag over anything on screen. The snip lands in a new chat, ready for your question.",
+    },
+    {
+        id: "clipboard-history",
+        category: "Search",
+        title: "Paste something you copied earlier",
+        body: "Press Ctrl + Shift + V, or search for Clipboard History, to see the text and images you've copied. Enter pastes one into the app you were using, and Ctrl + P pins it so it stays.",
+    },
+    {
+        id: "quick-answers",
+        category: "Search",
+        title: "Sums and conversions in the search bar",
+        body: "Type 48*1.17, 5 km in miles, 120 usd in pkr, 3pm london in karachi or days until 14 feb. The answer is the top row, and Enter copies it.",
+    },
+    {
+        id: "open-a-path",
+        category: "Search",
+        title: "Paste a path to open it",
+        body: "Paste or type a full path, like C:\\Users\\you\\Documents, and press Enter to open it. End it with a backslash to browse what's inside.",
     },
     {
         id: "settings-search",

@@ -48,6 +48,22 @@ export function previewActions(item: SearchQueryT | null): PreviewAction[] {
     const { type, path } = item;
     const isCommand = COMMAND_TYPES.has(type);
     if (type === "webSuggestion" && !path) return [];
+    if (type === "answer") return [{ id: "open", label: "Copy answer", icon: Copy }];
+    // The sliders are adjusted in place; the rest are a single press.
+    if (type === "control") {
+        if (path === "volume") return [{ id: "open", label: item.detail ? `Set to ${item.detail}%` : "Mute or unmute", icon: Play }];
+        if (path === "brightness") return item.detail ? [{ id: "open", label: `Set to ${item.detail}%`, icon: Play }] : [];
+        return [{ id: "open", label: "Press", icon: Play }];
+    }
+    // Opening a snippet shows its card and copies nothing; copying all of it
+    // without the card is the explicit second choice.
+    if (type === "snippet") {
+        return [
+            { id: "open", label: "Show", icon: SquareArrowOutUpRight },
+            { id: "copyText", label: "Copy all", icon: Copy, divided: true },
+            { id: "editSnippet", label: "Edit in Settings", icon: Settings2 },
+        ];
+    }
 
     const actions: PreviewAction[] = [{
         id: "open",

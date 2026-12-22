@@ -285,14 +285,14 @@ export function processSearchQuery(appCache, commandsCache, cachedFolderData, us
     const top = new TopResults(usageSignals(usage, q, now));
     collect(top, appCache, q);
     // Links ride with apps: both are things you pinned to launch.
-    if (filters[0]) collectLinks(top, links, q);
-    if (filters[3]) collect(top, settingsIndex, q, "settings");
-    if (filters[4]) collectCommands(top, commandsCache, q, query);
-
-    if (filters[1] || filters[2]) {
-        for (const list of [getSuggestedFolders(), ...Object.values(cachedFolderData ?? {})]) {
-            collectFiles(top, list, q, filters);
-        }
+    collectLinks(top, links, q);
+    collectSnippets(top, snippets, q);
+    collect(top, settingsIndex, q);
+    collect(top, viewsIndex, q);
+    collectControls(top, q);
+    collectCommands(top, commandsCache, q, query);
+    for (const list of [getSuggestedFolders(), ...Object.values(cachedFolderData ?? {})]) {
+        collectFiles(top, list, q);
     }
 
     return { results: top.results() };
@@ -317,7 +317,30 @@ function collectLinks(top, links, q) {
         const item = { name: String(link.name || linkHost(link.shortcut) || link.shortcut), type: "link", path: link.shortcut };
         const host = linkHost(link.shortcut);
         const base = Math.max(scoreItem(item, q), host ? scoreItem({ name: host }, q) : 0);
-        if (base > 0) top.offer(item, "links", base);
+        if (base > 0) top.offer(item, base);
+    }
+}
+
+/** The system controls, by their name or anything else they go by. */
+function collectControls(top, q) {
+    for (const control of controlsIndex) {
+        let base = scoreItem(control, q);
+        // A nickname finds it, but never as surely as its own name.
+        for (const other of control.alsoIndexed) base = Math.max(base, scoreItem(other, q) * 0.9);
+        if (base > 0) top.offer(control, base);
+    }
+}
+
+/**
+ * Saved snippets, found by name. `path` carries the text, the way a command's
+ * carries its script, and `appId` the id the card is opened by.
+ */
+function collectSnippets(top, snippets, q) {
+    for (const snippet of snippets ?? []) {
+        if (!snippet?.name || !snippet.id) continue;
+        const item = { name: String(snippet.name), type: "snippet", path: String(snippet.text ?? ""), appId: snippet.id };
+        const base = scoreItem(item, q);
+        if (base > 0) top.offer(item, base);
     }
 }
 

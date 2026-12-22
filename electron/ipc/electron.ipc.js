@@ -63,6 +63,10 @@ export function registerElectronIpc({ hideMainWindow, cache, store }) {
             Date.now(),
             readLinks(store),
         );
+        // A sum, a conversion, a time or a date: worked out rather than
+        // found, so it sits above everything that was.
+        const worked = controlCommand(query) ?? await quickAnswer(query);
+        return worked ? { results: [worked, ...ranked.results] } : ranked;
     });
 
     // A search result was opened. Teaches ranking which item this query meant;

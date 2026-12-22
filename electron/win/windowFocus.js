@@ -69,6 +69,65 @@ public class VoltWin32 {
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int dwProcessId);
+    [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
+    [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vKey);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    // Injected keys mix with whatever is physically held. Sending Ctrl+C while
+    // a hotkey's Alt is still down makes Ctrl+Alt+C, and letting go of Alt for
+    // the user would leave their held Space typing over the selection. So:
+    // wait until nothing at all is held, and give up rather than guess.
+    public static bool WaitForKeysUp(int timeoutMs) {
+        for (int waited = 0; waited <= timeoutMs; waited += 15) {
+            bool held = false;
+            for (int key = 0x08; key <= 0xFE && !held; key++) {
+                if ((GetAsyncKeyState(key) & 0x8000) != 0) held = true;
+            }
+            if (!held) return true;
+            System.Threading.Thread.Sleep(15);
+        }
+        return false;
+    }
+    [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint mapType);
+    // Typed the way a keyboard would: each key with its hardware scan code,
+    // and a breath between them. All four events in one instant with no scan
+    // code are ignored by File Explorer (and so, presumably, by others),
+    // which is how a Ctrl+C that "was sent" copied nothing.
+    static void Chord(byte key) {
+        byte ctrlScan = (byte)MapVirtualKey(0x11, 0);
+        byte keyScan = (byte)MapVirtualKey(key, 0);
+        keybd_event(0x11, ctrlScan, 0, UIntPtr.Zero);
+        System.Threading.Thread.Sleep(25);
+        keybd_event(key, keyScan, 0, UIntPtr.Zero);
+        System.Threading.Thread.Sleep(25);
+        keybd_event(key, keyScan, 2, UIntPtr.Zero);
+        System.Threading.Thread.Sleep(25);
+        keybd_event(0x11, ctrlScan, 2, UIntPtr.Zero);
+    }
+    // One key, pressed and let go: the media and volume keys.
+    public static void Tap(byte key) {
+        keybd_event(key, 0, 0, UIntPtr.Zero);
+        System.Threading.Thread.Sleep(20);
+        keybd_event(key, 0, 2, UIntPtr.Zero);
+    }
+    public static bool Paste() {
+        if (!WaitForKeysUp(1500)) return false;
+        Chord(0x56);
+        return true;
+    }
+    public static bool CopySelection() {
+        if (!WaitForKeysUp(1500)) return false;
+        Chord(0x43);
+        return true;
+    }
+    public static string ForegroundProcess() {
+        try {
+            uint processId;
+            GetWindowThreadProcessId(GetForegroundWindow(), out processId);
+            return System.Diagnostics.Process.GetProcessById((int)processId).ProcessName;
+        } catch { return ""; }
+    }
 }
 "@
 

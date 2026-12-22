@@ -31,6 +31,10 @@ type StepKeys = {
     open: string | null;
     prevChat: string | null;
     nextChat: string | null;
+    clipboard: string | null;
+    selection: string | null;
+    screenshot: string | null;
+    screenText: string | null;
 };
 
 /**
@@ -42,7 +46,7 @@ const STEPS: Step[] = [
     {
         selector: '[data-walkthrough="search-input"]',
         title: "Search everything",
-        body: (keys) => `Apps, files, commands, settings and your pinned links in one list, with the web underneath. Add a bang like !yt to search a site directly.${keys.preview ? ` ${keys.preview} previews the highlighted result.` : ""}`,
+        body: (keys) => `Apps, files, commands, settings and your pinned links in one list, with the web underneath. A sum, a conversion or a full path is answered right here, and a bang like !yt searches a site.${keys.preview ? ` ${keys.preview} previews the highlighted result.` : ""}`,
         placement: "bottom",
         padding: 6,
     },
@@ -59,6 +63,12 @@ const STEPS: Step[] = [
         body: "Your favourite sites live here, always in the same spot. Ctrl + 1–9 opens the first nine, and they show up in search too.",
         placement: "top",
         padding: 4,
+    },
+    {
+        route: "/clipboard",
+        title: "Clipboard history",
+        body: (keys) => `What you copy is kept here${keys.clipboard ? `, ${keys.clipboard} away` : ""}: text, pictures and files. Enter pastes one into the app you were using, and a pinned one is never pushed out.`,
+        centered: true,
         nextLabel: "Show me AI",
     },
 
@@ -68,6 +78,18 @@ const STEPS: Step[] = [
         selector: '[data-walkthrough="ai-composer"]',
         title: "Ask AI",
         body: (keys) => `Ask anything here${keys.ai ? `. ${keys.ai} brings you here from search` : ""}. Answers show each step the AI takes where it happened: the files it read, the commands it ran, what it was thinking. Paste, drop or attach files and images too.`,
+        placement: "top",
+        padding: 4,
+    },
+    {
+        route: "/ai",
+        selector: '[data-walkthrough="ai-composer"]',
+        title: "Ask from any app",
+        body: (keys) => [
+            keys.selection ? `Select text or files anywhere and press ${keys.selection} to ask about them.` : "",
+            keys.screenshot ? `${keys.screenshot} sends a piece of your screen to a new chat.` : "",
+            keys.screenText ? `${keys.screenText} copies text straight off the screen.` : "",
+        ].filter(Boolean).join(" ") || "Hotkeys for asking about a selection or a piece of your screen can be set in Settings → Shortcuts.",
         placement: "top",
         padding: 4,
     },
@@ -144,6 +166,15 @@ const STEPS: Step[] = [
     },
     {
         route: "/settings",
+        section: "snippets",
+        selector: '[data-walkthrough="settings-snippets"]',
+        title: "Snippets",
+        body: "Text you reuse, like an address or a reply. Search for one by name and it opens as a card you copy from, a line at a time.",
+        placement: "right",
+        padding: 3,
+    },
+    {
+        route: "/settings",
         section: "ai",
         selector: '[data-walkthrough="settings-ai"]',
         title: "AI providers",
@@ -181,6 +212,10 @@ export function Walkthrough({ open, onClose }: WalkthroughProps) {
         open: bindingFor("open-volt") || null,
         prevChat: bindingFor("ai-prev-chat") || null,
         nextChat: bindingFor("ai-next-chat") || null,
+        clipboard: bindingFor("open-clipboard") || null,
+        selection: bindingFor("ai-selection") || null,
+        screenshot: bindingFor("ai-screenshot") || null,
+        screenText: bindingFor("screen-text") || null,
     };
     const location = useLocation();
 

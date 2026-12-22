@@ -16,6 +16,56 @@ export interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
     {
+        version: "2.2.0",
+        date: "2026-12-23",
+        tour: true,
+        highlights: [
+            "Clipboard history",
+            "Ask AI about anything on screen",
+            "Lighter and faster",
+        ],
+        sections: [
+            {
+                title: "New Features",
+                items: [
+                    "Clipboard history: Volt remembers the text, images and files you copy. Ctrl + Shift + V inside Volt opens it, Enter pastes into the app you were using and Ctrl + P pins. Text is stored encrypted, and anything a password manager marks private is skipped",
+                    "Ask AI about your selection: select text or files in any app and press Ctrl + Alt + Space. Pick an ask like fix the grammar, summarise or explain, or type your own, then paste the answer back over what you selected",
+                    "Screenshot to AI: press Ctrl + Alt + S, drag over part of the screen, and it's attached to a new chat",
+                    "Copy text from screen: press Ctrl + Alt + T and drag over anything you can see. The lines open in a card to copy from, and it works offline. More accurate readers, or AI, can be chosen in Settings → General",
+                    "Ask AI in Explorer's right-click menu, on any file or folder",
+                    "Answers in the search bar: sums, unit and currency conversions, the time in another city and dates. Enter copies the answer",
+                    "Snippets: save text you reuse in Settings → Snippets and search for it by name. It opens as a card you copy from, a line at a time",
+                    "A folder browser inside Volt: Ctrl + Enter on a folder walks through it without leaving search",
+                    "System controls in search: type volume or brightness for a slider, or mute, play, pause, next and previous",
+                    "Paste or type a full path to open it, whether or not the folder is indexed",
+                    "AI answers show typeset maths, highlighted code, Mermaid diagrams and working footnotes",
+                    "Agents get their own view: each agent Claude sends off shows as a card you can open to see what it did",
+                ],
+            },
+            {
+                title: "Improvements",
+                items: [
+                    "AI now runs only through Claude Code and Codex. The API-key providers and Ollama are gone, and any saved keys are deleted from this computer. Old chats still open",
+                    "Search shows up to 50 results in one list, ranked purely by how well they match",
+                    "Click a step in an AI answer to see what it did: the command it ran, the file it wrote, or an edit as a coloured diff",
+                    "A live counter shows how long an answer has been going and the tokens so far",
+                    "Volt is lighter: it takes less disk space once installed, uses less memory while it waits in the background, and is ready sooner after it starts",
+                    "Runs on a newer engine (Electron 45), with its security fixes",
+                ],
+            },
+            {
+                title: "Bug Fixes",
+                items: [
+                    "Going back to the app you were using when Volt closes is more reliable",
+                    "Agents working in the background no longer show as finished the moment they start",
+                    "A code block that didn't name its language is no longer drawn like inline code",
+                    "The right-click menu on a search result only offers what works for it",
+                    "Clicking a pinned link in search results opens it in your browser",
+                ],
+            },
+        ],
+    },
+    {
         version: "2.1.0",
         date: "2026-10-24",
         highlights: [

@@ -116,6 +116,11 @@ export default function MainLayout({ inputRef, query, setQuery, argCommand, argI
         : null;
 
     const isAiRoute = location.pathname === '/ai';
+    const isClipboardRoute = location.pathname === '/clipboard';
+    const isSelectionRoute = location.pathname === '/selection';
+    // Views that use the box for their own purpose: no app-name completion.
+    const isBrowseRoute = location.pathname === '/browse';
+    const plainInput = isClipboardRoute || isSelectionRoute || isBrowseRoute;
 
     const context: MainLayoutContext = {
         apps,
@@ -189,7 +194,10 @@ export default function MainLayout({ inputRef, query, setQuery, argCommand, argI
                                 inputRef.current?.focus();
                             }, 0);
                         }}
-                        placeholder="Search apps, files and the web"
+                        placeholder={isClipboardRoute ? "Search what you've copied"
+                            : isSelectionRoute ? "Ask anything about the selection"
+                            : isBrowseRoute ? "Filter this folder"
+                                : "Search apps, files and the web"}
                         // shadow-none: the Input primitive ships a shadow-sm, which
                         // drew a faint rounded outline around the search field.
                         // It was nearly invisible on the dark panel and obvious on

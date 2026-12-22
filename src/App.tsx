@@ -12,6 +12,11 @@ import MainLayout from "@/pages/mainPage.tsx";
 import HomePage from "@/pages/homePage.tsx";
 import AllAppsPage from "@/pages/allAppsPage.tsx";
 import SearchPage from "@/pages/searchPage.tsx";
+import ClipboardPage from "@/pages/clipboardPage.tsx";
+import SelectionPage from "@/pages/selectionPage.tsx";
+import BrowsePage from "@/pages/browsePage.tsx";
+import { takeBrowseOrigin } from "@/utils/browseOrigin.ts";
+import { handFilesToAi, setCapturedSelection } from "@/ai/handoff.ts";
 import { IntroModal } from "@/components/modal/introModal.tsx";
 import { Walkthrough } from "@/components/walkthrough.tsx";
 import { UpdateModal } from "@/components/modal/updateModal.tsx";
@@ -133,7 +138,9 @@ export default function App() {
         // the router still reports the old page, and this would then send it
         // home, cancelling the jump. The hash itself is updated immediately.
         const path = new URL(window.location.hash.slice(1) || '/', 'volt://app').pathname;
-        if (path === '/settings' || path === '/ai') return;
+        // The selection view reads the box as a question; it doesn't leave for results.
+        // Nor does the folder browser, where the box filters the folder.
+        if (path === '/settings' || path === '/ai' || path === '/selection' || path === '/browse') return;
 
         if (path === '/all' || path === '/clipboard') {
             // These views filter with the search box instead of leaving for results.
@@ -210,6 +217,13 @@ export default function App() {
                 if (isEscapeCaptured(e)) return;
                 if (locationRef.current === '/') {
                     window.electron.hideWindow();
+                } else if (locationRef.current === '/browse') {
+                    // Out of the folder browser, back to the search it was
+                    // opened from, results and all.
+                    const search = takeBrowseOrigin();
+                    navigate(search.trim() ? `/search?query=${encodeURIComponent(search)}` : '/', { replace: true });
+                    setQuery(search);
+                    inputRef.current?.focus();
                 } else {
                     leaveSettingsThen(locationRef.current, () => {
                         inputRef.current?.focus();
@@ -459,6 +473,9 @@ export default function App() {
                         <Route path="all" element={<AllAppsPage />} />
                         <Route path="search" element={<SearchPage />} />
                         <Route path="ai" element={<AiPage />} />
+                        <Route path="clipboard" element={<ClipboardPage />} />
+                        <Route path="selection" element={<SelectionPage />} />
+                        <Route path="browse" element={<BrowsePage />} />
                     </Route>
                     <Route path="/settings" element={<SettingsPage />} />
                 </Routes>

@@ -1,4 +1,4 @@
-import {app, BrowserWindow, globalShortcut, ipcMain, Menu, shell, Tray} from "electron";
+import {app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, shell, Tray} from "electron";
 import Store from "electron-store";
 import fs from "fs";
 import path from "path";

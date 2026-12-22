@@ -53,6 +53,10 @@ export const BINDINGS: Binding[] = [
         label: "Run result", description: "Opens the highlighted app, file or command.",
     },
     {
+        id: "results-browse", group: "Results", editable: false, default: "Ctrl+Enter",
+        label: "Browse folder", description: "Looks inside the highlighted folder without leaving Volt.",
+    },
+    {
         id: "results-menu", group: "Results", editable: false, default: "Shift+Enter",
         label: "Result actions", description: "Opens the context menu for the highlighted result.",
     },

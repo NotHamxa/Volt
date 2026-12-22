@@ -2,6 +2,9 @@
 import {SearchQueryT} from "@/interfaces/searchQuery.ts";
 import type {ItemPreview} from "@/interfaces/preview.ts";
 import type {LaunchHotkey, LaunchTarget} from "@/interfaces/launchHotkeys.ts";
+import type {ClipDetail, ClipItem} from "@/interfaces/clipboard.ts";
+import type {FolderListing} from "@/interfaces/browse.ts";
+import type {CapturedSelection} from "@/ai/handoff.ts";
 
 export {};
 
@@ -402,6 +405,8 @@ declare global {
             copyFileToClipboard:(path: string) => void;
             cacheFolder:(path: string) => Promise<boolean>;
             getPreview:(item: SearchQueryT) => Promise<ItemPreview>;
+            /** What's in a folder, for the built-in browser. "" lists the drives. */
+            listFolder:(path: string) => Promise<FolderListing>;
             /** Windows file-type icons as data URLs, keyed by each item's path. */
             getFileIcons:(items: SearchQueryT[]) => Promise<Record<string, string | null>>;
             /** PDF bytes for rendering a preview; null for non-PDFs or files over 50 MB. */

@@ -1,4 +1,7 @@
-import { AppWindowIcon, Copy, Files, FolderOpen, Play, ShieldCheck, Sparkles, SquareArrowOutUpRight, type LucideIcon } from "lucide-react";
+import {
+    AppWindowIcon, Copy, Files, FolderOpen, FolderSearch, Link2, Play, Settings2, ShieldCheck, Sparkles, SquareArrowOutUpRight,
+    SquareTerminal, type LucideIcon,
+} from "lucide-react";
 import { SearchQueryT } from "@/interfaces/searchQuery.ts";
 
 export const COMMAND_TYPES = new Set(["command", "commandOpen", "commandConfirm", "commandConfirmOpen"]);
@@ -40,9 +43,16 @@ export function previewActions(item: SearchQueryT | null): PreviewAction[] {
     }];
     if (canElevate(item)) actions.push({ id: "admin", label: "Run as administrator", icon: ShieldCheck });
     if (type === "file" && path) actions.push({ id: "openWith", label: "Open with…", icon: AppWindowIcon });
-    const onDisk = (type === "file" || type === "folder" || type === "app") && !!path;
-    if (onDisk) {
-        actions.push({ id: "location", label: "Open file location", icon: FolderOpen });
+    // Look around inside it without leaving Volt. "Open" is still Explorer.
+    if (type === "folder" && path) actions.push({ id: "browse", label: "Browse in Volt", icon: FolderSearch });
+
+    if (diskPath(item)) {
+        actions.push({
+            id: "location",
+            label: type === "folder" ? "Open folder location" : "Open file location",
+            icon: FolderOpen,
+            divided: true,
+        });
         actions.push({ id: "copyPath", label: "Copy path", icon: Copy });
     }
     if (type === "file" && path) actions.push({ id: "copyFile", label: "Copy file", icon: Files });

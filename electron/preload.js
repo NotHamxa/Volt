@@ -73,6 +73,7 @@ contextBridge.exposeInMainWorld("file",{
     copyFileToClipboard:(path)=>ipcRenderer.send('copy-file-clipboard', path),
     cacheFolder:(path)=>ipcRenderer.invoke('cache-folder', path),
     getPreview:(item)=>ipcRenderer.invoke('get-preview', item),
+    listFolder:(path)=>ipcRenderer.invoke('list-folder', path),
     getFileIcons:(items)=>ipcRenderer.invoke('get-file-icons', items),
     readPdf:(path)=>ipcRenderer.invoke('read-pdf', path),
 })

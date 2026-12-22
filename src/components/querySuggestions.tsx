@@ -75,6 +75,7 @@ import PreviewPane from "@/components/previewPane.tsx";
 import { COMMAND_TYPES, diskPath, previewActions, type PreviewActionId } from "@/components/previewActions.ts";
 import { useFileIcons } from "@/hooks/useFileIcons.ts";
 import { cachedFavicon, linkFavicon } from "@/utils/linkFavicons.ts";
+import { setBrowseOrigin } from "@/utils/browseOrigin.ts";
 import { useOutletContext, useNavigate } from "react-router";
 import type { MainLayoutContext } from "@/pages/mainPage.tsx";
 
@@ -254,19 +255,11 @@ const QueryComponent = memo(({
         }
     }, [triggerContextMenu]);
 
-    const handleClick = useCallback(async () => {
-        // The list owns argument entry and the confirmation dialog, so a
-        // click can't skip either.
-        if (isCommandType) {
-            onRequestRunCommand?.(item);
-        } else if (type === "app") {
-            onChosen?.(item);
-            await window.apps.openApp(item);
-        } else if (path) {
-            onChosen?.(item);
-            window.file.openPath(path);
-        }
-    }, [type, item, path, isCommandType, onRequestRunCommand, onChosen]);
+    // The list owns opening: argument entry and the confirmation dialog for
+    // commands, the browser for links. A click can't take a different route.
+    const handleClick = useCallback(() => onAction?.("open", item), [onAction, item]);
+
+    const actions = useMemo(() => previewActions(item), [item]);
 
     const handlePinToggle = useCallback(() => {
         if (isAppPinned) {
@@ -833,6 +826,7 @@ export default function QuerySuggestions({ query, clearQuery, logoMap }: IQueryS
         const path = item.path ?? "";
         switch (id) {
             case "open": activate(item); break;
+            case "browse": openBrowser(item); break;
             case "admin": recordChoice(item); window.apps.openApp(item, true); break;
             case "openWith": window.file.openFileWith(path); break;
             // An app is found through its shortcut or exe, not always `path`.
@@ -840,7 +834,7 @@ export default function QuerySuggestions({ query, clearQuery, logoMap }: IQueryS
             case "copyPath": navigator.clipboard.writeText(diskPath(item)); break;
             case "copyFile": window.file.copyFileToClipboard(path); break;
         }
-    }, [activate, recordChoice]);
+    }, [activate, recordChoice, navigate, openBrowser]);
 
     const handleKeyDown = useCallback(async (e: KeyboardEvent) => {
         if (isContextMenuOpen) return;
@@ -898,6 +892,10 @@ export default function QuerySuggestions({ query, clearQuery, logoMap }: IQueryS
             setFocusedIndex(prev => prev + 1);
         } else if (e.key === "ArrowUp" && focusedIndex > 0) {
             setFocusedIndex(prev => prev - 1);
+        } else if (e.key === "Enter" && e.ctrlKey && allResults[focusedIndex]?.type === "folder" && resolvedFor === query.trim()) {
+            // Into the folder, here, rather than out to Explorer.
+            e.preventDefault();
+            openBrowser(allResults[focusedIndex]);
         } else if (e.key === "Enter" && e.shiftKey && allResults[focusedIndex]) {
             e.preventDefault();
             setTriggeredContextMenuIndex(focusedIndex);
@@ -927,8 +925,8 @@ export default function QuerySuggestions({ query, clearQuery, logoMap }: IQueryS
             await activate(item);
         }
     }, [isContextMenuOpen, pendingCommand, confirmPending, togglePreview, focusedIndex, allResults, isCmdCommand, cmdCommand,
-        clearQuery, activate, query, resolvedFor, searchFilters, promoteWeb, webEntry, aiEntry,
-        showPreview, previewFocused, previewFocus, focusKey, runPreviewAction]);
+        clearQuery, activate, query, resolvedFor, promoteWeb, webEntry, aiEntry,
+        showPreview, previewFocused, previewFocus, focusKey, runPreviewAction, openBrowser]);
 
     useEffect(() => {
         window.addEventListener("keydown", handleKeyDown);

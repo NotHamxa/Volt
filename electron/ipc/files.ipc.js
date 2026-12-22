@@ -5,6 +5,7 @@ import {cacheFolder, deleteFolder} from "../universal/folderCache.js";
 import {openFileWith, copyFileToClipboard} from "../platform.js";
 import {getPreview, readPdf} from "../universal/preview.js";
 import {fileIcons} from "../universal/fileIcons.js";
+import {listFolder} from "../universal/typedPath.js";
 
 export function registerFilesIpc({
                                      mainWindow,
@@ -28,6 +29,8 @@ export function registerFilesIpc({
     });
 
     ipcMain.handle("get-preview", (_, item) => getPreview(item));
+    // The built-in folder browser. Read-only: it lists, it doesn't touch.
+    ipcMain.handle("list-folder", (_, folderPath) => listFolder(folderPath));
     ipcMain.handle("get-file-icons", (_, items) => fileIcons(items));
     ipcMain.handle("read-pdf", (_, filePath) => readPdf(filePath));
 

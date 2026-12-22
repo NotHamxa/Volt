@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import Store from "electron-store";
+import Store from "./store.js";
 
 const TELEMETRY_URL = "https://www.hamzahmed.com/api/telemetry";
 const PROJECT_NAME = "volt";

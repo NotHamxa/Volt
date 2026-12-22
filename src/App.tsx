@@ -1,25 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Unlock, Lock, Loader2, RefreshCw } from "lucide-react";
 import { GitHub } from "@/components/icons/github.tsx";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip.tsx";
 import { Routes, Route, useNavigate, useLocation } from 'react-router';
 import logo from "@/assets/icon.png";
 
-import SettingsPage from "@/pages/settingsPage.tsx";
-import AiPage from "@/pages/aiPage.tsx";
 import { Toaster } from "@/components/ui/sonner.tsx";
 import MainLayout from "@/pages/mainPage.tsx";
 import HomePage from "@/pages/homePage.tsx";
-import AllAppsPage from "@/pages/allAppsPage.tsx";
 import SearchPage from "@/pages/searchPage.tsx";
-import ClipboardPage from "@/pages/clipboardPage.tsx";
-import SelectionPage from "@/pages/selectionPage.tsx";
-import BrowsePage from "@/pages/browsePage.tsx";
 import { takeBrowseOrigin } from "@/utils/browseOrigin.ts";
 import { handFilesToAi, setCapturedSelection } from "@/ai/handoff.ts";
-import { IntroModal } from "@/components/modal/introModal.tsx";
-import { Walkthrough } from "@/components/walkthrough.tsx";
-import { UpdateModal } from "@/components/modal/updateModal.tsx";
 import { isEscapeCaptured } from "@/hooks/useEscape.ts";
 import { getChangelogForVersion, getLatestChangelog, ChangelogEntry } from "@/data/changelog.ts";
 import ErrorBoundary from "@/components/ErrorBoundary.tsx";
@@ -27,6 +18,53 @@ import { SearchQueryT } from "@/interfaces/searchQuery.ts";
 import { comboParts, hasCommandModifier, matchesCombo } from "@/data/keybindings.ts";
 import { getBinding, loadKeybindings, useKeybindings } from "@/hooks/useKeybindings.ts";
 import { useUpdateStatus } from "@/hooks/useUpdateStatus.ts";
+
+// Home and search are the launcher, and load with it. Everything else is
+// fetched when first wanted, so a start only pays for what it shows: the AI
+// view alone (markdown, maths, syntax highlighting) is most of the bundle.
+const pages = {
+    settings: () => import("@/pages/settingsPage.tsx"),
+    ai: () => import("@/pages/aiPage.tsx"),
+    allApps: () => import("@/pages/allAppsPage.tsx"),
+    clipboard: () => import("@/pages/clipboardPage.tsx"),
+    selection: () => import("@/pages/selectionPage.tsx"),
+    browse: () => import("@/pages/browsePage.tsx"),
+};
+const SettingsPage = lazy(pages.settings);
+const AiPage = lazy(pages.ai);
+const AllAppsPage = lazy(pages.allApps);
+const ClipboardPage = lazy(pages.clipboard);
+const SelectionPage = lazy(pages.selection);
+const BrowsePage = lazy(pages.browse);
+// Seen once per install, per update, or on request.
+const IntroModal = lazy(() => import("@/components/modal/introModal.tsx").then(m => ({ default: m.IntroModal })));
+const UpdateModal = lazy(() => import("@/components/modal/updateModal.tsx").then(m => ({ default: m.UpdateModal })));
+const Walkthrough = lazy(() => import("@/components/walkthrough.tsx").then(m => ({ default: m.Walkthrough })));
+
+/** A lazily loaded page. Navigation is a transition, so the page being left stays up until this one is ready. */
+const page = (node: ReactNode) => <Suspense fallback={null}>{node}</Suspense>;
+
+/**
+ * Fetches the lazy pages once the app is up and idle, so the first visit to
+ * one doesn't wait on its file. Idle time only: nothing here is needed yet.
+ */
+function preloadPages() {
+    const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 200));
+    const queue = Object.values(pages);
+    const next = () => {
+        const load = queue.shift();
+        if (!load) return;
+        load().catch(() => { /* loaded again when it's opened */ }).finally(() => idle(next));
+    };
+    idle(next);
+}
+
+/** True from the first time `value` is, so a lazy overlay stays mounted to play its exit. */
+function useOnceTrue(value: boolean): boolean {
+    const [seen, setSeen] = useState(value);
+    if (value && !seen) setSeen(true);
+    return seen;
+}
 
 function isEditable(el: Element | null): boolean {
     return el instanceof HTMLInputElement
@@ -69,6 +107,10 @@ export default function App() {
         window.electron.updateModalSeen();
     }, []);
     const closeWalkthrough = useCallback(() => setShowWalkthrough(false), []);
+    const introMounted = useOnceTrue(showIntroModal);
+    const updateMounted = useOnceTrue(showUpdateModal && !showIntroModal);
+    const walkthroughMounted = useOnceTrue(showWalkthrough);
+    useEffect(preloadPages, []);
     const update = useUpdateStatus();
     // Re-renders the footer's keycaps when the settings shortcut is rebound.
     const { get: bindingFor } = useKeybindings();
@@ -423,27 +465,29 @@ export default function App() {
         <div className="w-screen h-screen overflow-hidden bg-surface dark:bg-surface/[0.99] flex flex-col rounded-xl">
             <div className="h-1 w-full shrink-0" style={{ WebkitAppRegion: 'drag' } as React.CSSProperties} />
             <Toaster />
-            <IntroModal
-                open={showIntroModal}
-                setOpen={setShowIntroModal}
-                onStartTour={() => {
-                    navigate('/');
-                    setShowWalkthrough(true);
-                }}
-            />
-            <Walkthrough open={showWalkthrough} onClose={closeWalkthrough} />
-            <UpdateModal
-                open={showUpdateModal && !showIntroModal}
-                onClose={closeUpdateModal}
-                changelog={updateModalChangelog}
-                version={updateModalVersion}
-                onStartTour={() => {
-                    closeUpdateModal();
-                    navigate('/');
-                    // After the card's exit, as the intro does.
-                    setTimeout(() => setShowWalkthrough(true), 280);
-                }}
-            />
+            <Suspense fallback={null}>
+                {introMounted && <IntroModal
+                    open={showIntroModal}
+                    setOpen={setShowIntroModal}
+                    onStartTour={() => {
+                        navigate('/');
+                        setShowWalkthrough(true);
+                    }}
+                />}
+                {walkthroughMounted && <Walkthrough open={showWalkthrough} onClose={closeWalkthrough} />}
+                {updateMounted && <UpdateModal
+                    open={showUpdateModal && !showIntroModal}
+                    onClose={closeUpdateModal}
+                    changelog={updateModalChangelog}
+                    version={updateModalVersion}
+                    onStartTour={() => {
+                        closeUpdateModal();
+                        navigate('/');
+                        // After the card's exit, as the intro does.
+                        setTimeout(() => setShowWalkthrough(true), 280);
+                    }}
+                />}
+            </Suspense>
             {(showUnlockedIcon || showLockedIcon) &&
                 <div className="absolute top-3 right-3 flex items-center gap-2 z-50 bg-surface/[0.92] px-3 py-2 rounded-lg backdrop-blur-[10px] border border-line-080 shadow-[0_4px_15px_var(--shadow-1)] animate-in fade-in slide-in-from-top-2 duration-200">
                     {showLockedIcon && <><Lock size={14} className="text-tone-600" /><span className="text-11 text-tone-500">Locked</span></>}
@@ -470,14 +514,14 @@ export default function App() {
                         }
                     >
                         <Route index element={<HomePage />} />
-                        <Route path="all" element={<AllAppsPage />} />
+                        <Route path="all" element={page(<AllAppsPage />)} />
                         <Route path="search" element={<SearchPage />} />
-                        <Route path="ai" element={<AiPage />} />
-                        <Route path="clipboard" element={<ClipboardPage />} />
-                        <Route path="selection" element={<SelectionPage />} />
-                        <Route path="browse" element={<BrowsePage />} />
+                        <Route path="ai" element={page(<AiPage />)} />
+                        <Route path="clipboard" element={page(<ClipboardPage />)} />
+                        <Route path="selection" element={page(<SelectionPage />)} />
+                        <Route path="browse" element={page(<BrowsePage />)} />
                     </Route>
-                    <Route path="/settings" element={<SettingsPage />} />
+                    <Route path="/settings" element={page(<SettingsPage />)} />
                 </Routes>
                 </ErrorBoundary>
             </div>

@@ -76,6 +76,22 @@ function index(item) {
     return item;
 }
 
+/**
+ * Derives the match fields for a batch ahead of its first search, a slice at
+ * a time so nothing else waits on it. Left to the first keystroke, a large
+ * folder index made that one search several times slower than the rest.
+ */
+export function warmIndex(items) {
+    const SLICE = 2000;
+    let at = 0;
+    const next = () => {
+        const end = Math.min(items.length, at + SLICE);
+        for (; at < end; at++) index(items[at]);
+        if (at < items.length) setImmediate(next);
+    };
+    setImmediate(next);
+}
+
 /** True when every character of `needle` appears in order within `haystack`. */
 function subsequenceRatio(haystack, needle) {
     let hi = 0;

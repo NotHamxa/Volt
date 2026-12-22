@@ -1,4 +1,3 @@
-import bangs from "@/data/bangs.json";
 import { BangData } from "@/interfaces/bang.ts";
 import { SearchHistoryT } from "@/interfaces/history.ts";
 
@@ -59,7 +58,31 @@ export function asDirectUrl(raw: string): string | null {
     }
 }
 
-const defaultBang = () => bangs.find(b => b.t === DEFAULT_BANG_TOKEN) as BangData | undefined;
+// The search used when no bang is typed. Kept here, apart from the list, so a
+// search works from the first keystroke.
+const DEFAULT_BANG: BangData = {
+    d: "www.google.com",
+    s: "Google",
+    t: DEFAULT_BANG_TOKEN,
+    u: "https://www.google.com/search?q={{{s}}}",
+};
+
+// The full list is 9,000 entries and over a megabyte: most of what the
+// launcher used to load before it could draw anything. It's fetched once the
+// app is up and idle; until then (a moment after a cold start) a typed bang
+// is treated as unknown.
+let byToken = new Map<string, BangData>([[DEFAULT_BANG.t, DEFAULT_BANG]]);
+const whenIdle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 200));
+whenIdle(() => {
+    import("@/data/bangs.json")
+        .then(({ default: all }) => {
+            byToken = new Map((all as BangData[]).map(bang => [bang.t, bang]));
+        })
+        .catch(err => console.error("Could not load bangs:", err));
+});
+
+const findBang = (token: string) => byToken.get(token);
+const defaultBang = () => findBang(DEFAULT_BANG_TOKEN) ?? DEFAULT_BANG;
 
 function buildUrl(bang: BangData, searchTerm: string) {
     return bang.u.replace("{{{s}}}", encodeURIComponent(searchTerm));
@@ -81,10 +104,9 @@ export function resolveBang(query: string): ResolvedSearch | null {
     const words = trimmed.split(/\s+/);
     const lastWord = words[words.length - 1];
     const token = lastWord.startsWith("!") ? lastWord.slice(1) : null;
-    const matched = token ? (bangs.find(b => b.t === token) as BangData | undefined) : undefined;
+    const matched = token ? findBang(token) : undefined;
 
     const bang = matched ?? defaultBang();
-    if (!bang) return null;
 
     // Strip the token only when it actually resolved to something, or when the
     // user typed a bang-looking token at all, an unknown `!foo` still isn't
@@ -183,7 +205,7 @@ async function getBangData(query: string): Promise<BangData | null> {
     const possibleBang = words[words.length - 1];
     const shortcut = possibleBang.startsWith("!") ? possibleBang.slice(1) : null;
     if (!shortcut) return null;
-    return (bangs.find(bang => bang.t === shortcut) as BangData) ?? null;
+    return findBang(shortcut) ?? null;
 }
 
 export { getBangData };

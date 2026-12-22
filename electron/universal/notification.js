@@ -1,7 +1,7 @@
 import { BrowserWindow, screen, nativeTheme } from 'electron'
-import Store from 'electron-store'
+import Store from "./store.js"
 import path from 'path'
-import { fileURLToPath } from 'url'
+import { electronDir } from '../paths.js'
 
 const store = new Store()
 
@@ -17,18 +17,26 @@ export function resolvedTheme() {
     return 'dark'
 }
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
-
 let notifWin = null
 let hideTimer = null
+// The page takes a moment to load; a toast asked for meanwhile waits here.
+let loaded = false
+let pending = null
+let idleTimer = null
+let watchingScreens = false
+
+// The toast is its own window, and a window is a whole renderer process.
+// It's made when there is something to say and let go a while after, so
+// nothing sits in memory for a message that may not come all day.
+const IDLE_MS = 30 * 1000
 
 const NOTIFICATION_DURATION = 3500
 const WINDOW_WIDTH = 380
 const WINDOW_HEIGHT = 72
 
-export function createNotificationWindow() {
+function createNotificationWindow() {
     const { width, height } = screen.getPrimaryDisplay().workAreaSize
+    loaded = false
 
     notifWin = new BrowserWindow({
         width: WINDOW_WIDTH,
@@ -45,20 +53,36 @@ export function createNotificationWindow() {
         hasShadow: false,
         show: false,
         webPreferences: {
-            preload: path.join(__dirname, 'notificationPreload.js'),
+            preload: path.join(electronDir, 'universal/notificationPreload.js'),
             contextIsolation: true,
             nodeIntegration: false,
         },
     })
 
-    notifWin.loadFile(path.join(__dirname, '../Assets/notification.html'))
+    notifWin.loadFile(path.join(electronDir, 'Assets/notification.html'))
 
     notifWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
     notifWin.setAlwaysOnTop(true, 'screen-saver')
 
-    screen.on('display-metrics-changed', repositionWindow)
-    screen.on('display-added', repositionWindow)
-    screen.on('display-removed', repositionWindow)
+    const win = notifWin
+    win.webContents.once('did-finish-load', () => {
+        if (notifWin !== win) return
+        loaded = true
+        if (pending) _sendNotification(pending)
+        pending = null
+    })
+    win.on('closed', () => {
+        if (notifWin !== win) return
+        notifWin = null
+        loaded = false
+    })
+
+    if (!watchingScreens) {
+        watchingScreens = true
+        screen.on('display-metrics-changed', repositionWindow)
+        screen.on('display-added', repositionWindow)
+        screen.on('display-removed', repositionWindow)
+    }
 }
 
 function repositionWindow() {
@@ -71,11 +95,12 @@ function repositionWindow() {
 }
 
 export function showNotification({ title, message = '', icon = '✦', duration = NOTIFICATION_DURATION }) {
-    if (!notifWin || notifWin.isDestroyed()) {
-        createNotificationWindow()
-        notifWin.webContents.once('did-finish-load', () => {
-            _sendNotification({ title, message, icon, duration })
-        })
+    clearTimeout(idleTimer)
+    idleTimer = null
+    if (!notifWin || notifWin.isDestroyed()) createNotificationWindow()
+    // Still loading: the newest message is the one shown when it's up.
+    if (!loaded) {
+        pending = { title, message, icon, duration }
         return
     }
 
@@ -101,7 +126,11 @@ function _sendNotification({ title, message, icon, duration }) {
 
         setTimeout(() => {
             if (!notifWin || notifWin.isDestroyed()) return
+            // Another toast arrived while this one was fading out.
+            if (hideTimer) return
             notifWin.hide()
+            clearTimeout(idleTimer)
+            idleTimer = setTimeout(destroyNotificationWindow, IDLE_MS)
         }, 400)
 
         hideTimer = null
@@ -110,6 +139,10 @@ function _sendNotification({ title, message, icon, duration }) {
 
 export function destroyNotificationWindow() {
     if (hideTimer) clearTimeout(hideTimer)
+    hideTimer = null
+    clearTimeout(idleTimer)
+    idleTimer = null
+    pending = null
     if (notifWin && !notifWin.isDestroyed()) notifWin.destroy()
     notifWin = null
 }

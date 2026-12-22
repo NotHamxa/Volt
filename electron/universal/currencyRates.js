@@ -1,4 +1,4 @@
-import Store from "electron-store";
+import Store from "./store.js";
 
 // A free daily feed with no key and no account. The request carries nothing
 // about the user or the query: it is the same URL for everyone, and the

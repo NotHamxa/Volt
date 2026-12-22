@@ -1,8 +1,8 @@
 import path from "path";
 import fsp, { readdir } from "fs/promises";
 import { app } from "electron";
-import Store from "electron-store";
-import { normaliseString, setKnownFolders } from "./search.js";
+import Store from "./store.js";
+import { normaliseString, setKnownFolders, warmIndex } from "./search.js";
 
 const store = new Store();
 
@@ -124,6 +124,7 @@ export async function cacheFolder(dirPath,cache,newFolder=true) {
     // make it searchable again with no way to remove it.
     if (!newFolder && !cache.cachedFolders.includes(dirPath)) return false;
     cache.cachedFoldersData[dirPath] = filesArray;
+    warmIndex(filesArray);
     if (newFolder && !cache.cachedFolders.includes(dirPath)) {
         cache.cachedFolders.push(dirPath);
         store.set("cachedFolders",JSON.stringify(cache.cachedFolders))

@@ -1,9 +1,7 @@
 import { BrowserWindow, clipboard, ipcMain, screen } from "electron";
 import path from "path";
-import { fileURLToPath } from "url";
+import { electronDir } from "../paths.js";
 import { resolvedTheme } from "./notification.js";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const WIDTH = 380;
 const MIN_HEIGHT = 110;
@@ -18,6 +16,17 @@ let showing = null;
 let anchor = null;
 /** What "Recheck with AI" on the card does. Set by whoever put a snip's text there. */
 let recheck = null;
+// A closed card is only hidden, so the next one opens at once. Left closed
+// for a while, the window (a renderer process of its own) is let go.
+const IDLE_MS = 60 * 1000;
+let idleTimer = null;
+
+function releaseWhenIdle() {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+        if (card && !card.isDestroyed() && !card.isVisible()) card.destroy();
+    }, IDLE_MS);
+}
 
 function create() {
     card = new BrowserWindow({
@@ -34,13 +43,13 @@ function create() {
         hasShadow: false,
         show: false,
         webPreferences: {
-            preload: path.join(__dirname, "snippetCardPreload.js"),
+            preload: path.join(electronDir, "universal/snippetCardPreload.js"),
             contextIsolation: true,
             nodeIntegration: false,
         },
     });
     loaded = false;
-    card.loadFile(path.join(__dirname, "../Assets/snippetCard.html"));
+    card.loadFile(path.join(electronDir, "Assets/snippetCard.html"));
     card.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     card.setAlwaysOnTop(true, "screen-saver");
     card.webContents.once("did-finish-load", () => {
@@ -64,7 +73,10 @@ export function registerSnippetCard() {
         if (fromCard(event) && typeof text === "string" && text) clipboard.writeText(text);
     });
     ipcMain.on("snippet-card-close", (event) => {
-        if (fromCard(event)) card.hide();
+        if (!fromCard(event)) return;
+        card.hide();
+        recheck = null;
+        releaseWhenIdle();
     });
     ipcMain.on("snippet-card-recheck", (event) => {
         if (fromCard(event)) recheck?.();
@@ -84,6 +96,7 @@ export function showSnippetCard(snippet) {
     // Three things it can show: text to copy, a spinner with a caption while
     // the text is being worked out, or a sentence saying there isn't any.
     if (!snippet?.text && !snippet?.loading && !snippet?.message) return;
+    clearTimeout(idleTimer);
     if (!card || card.isDestroyed()) create();
     const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     anchor = { x: area.x + area.width - MARGIN, y: area.y + area.height - MARGIN };

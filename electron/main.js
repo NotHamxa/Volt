@@ -1,8 +1,9 @@
 import {app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, shell, Tray} from "electron";
-import Store from "electron-store";
+import Store from "./universal/store.js";
 import fs from "fs";
 import path from "path";
-import {fileURLToPath, pathToFileURL} from "url";
+import {pathToFileURL} from "url";
+import {electronDir} from "./paths.js";
 import {deleteFolder, indexPath} from "./universal/folderCache.js";
 import {FolderWatcher, watchTree} from "./universal/folderWatcher.js";
 import {initStoreState, loadFolderCache, loadCommandsData} from "./universal/startup.js";
@@ -15,9 +16,8 @@ import { createGlobalActions } from "./universal/globalActions.js";
 import { createAiCapture } from "./universal/aiCapture.js";
 import { registerScreenSnip } from "./universal/screenSnip.js";
 import { removeUnusedRuntime } from "./universal/ocrDownloads.js";
-import {createNotificationWindow, showNotification} from "./universal/notification.js";
+import {showNotification} from "./universal/notification.js";
 import {
-    initWindowFocusTracker,
     setOwnWindowHandle,
     captureForegroundWindow,
     restoreForegroundWindow,
@@ -71,8 +71,7 @@ app.on("second-instance", (_event, argv) => {
     if (!queueAskPaths(askPathsIn(argv))) showMainWindow();
 });
 const store = new Store();
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const __dirname = electronDir;
 let openShortcut = store.get("openWindowBind");
 if (!openShortcut) {
     store.set("openWindowBind", "Ctrl+Space");
@@ -276,6 +275,9 @@ const createWindow = async () => {
             nodeIntegration: false,
             contextIsolation: true,
             preload: path.join(__dirname, "preload.js"),
+            // Keeps the compiled bundle from the first load on, so every
+            // later start skips parsing and compiling it again.
+            v8CacheOptions: "bypassHeatCheck",
             // Production builds: DevTools and its keyboard shortcuts
             // (F12 / Ctrl+Shift+I) are unavailable. Stays on in dev.
             devTools: process.env.NODE_ENV === "development",
@@ -408,9 +410,7 @@ app.whenReady().then(async () => {
     }
 
     handleIconProtocol(cache);
-    initWindowFocusTracker();
     await createWindow();
-    createNotificationWindow();
     const clipboardHistory = new ClipboardHistory();
     clipboardHistory.load();
     if (clipboardHistoryEnabled(store)) clipboardHistory.start();
@@ -507,10 +507,13 @@ app.whenReady().then(async () => {
 
     if (process.env.NODE_ENV !== "development") {
         // Loaded on demand: electron-updater is a large module graph, and
-        // importing it up front added ~80ms to every startup.
-        import("./universal/updater.js")
-            .then(({ setupAutoUpdater }) => setupAutoUpdater(mainWindow))
-            .catch(err => console.warn("Auto-updater unavailable:", err?.message));
+        // importing it up front added ~80ms to every startup. A few seconds
+        // in, so it doesn't compete with the app list and file index either.
+        setTimeout(() => {
+            import("./universal/updater.js")
+                .then(({ setupAutoUpdater }) => setupAutoUpdater(mainWindow))
+                .catch(err => console.warn("Auto-updater unavailable:", err?.message));
+        }, 3000);
     }
 
     // One-time install ping. Retries on every launch until the server

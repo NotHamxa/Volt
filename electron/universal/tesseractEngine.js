@@ -1,12 +1,9 @@
 import path from "path";
-import { fileURLToPath } from "url";
-import { createWorker } from "tesseract.js";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import { electronDir } from "../paths.js";
 
 // Shipped with the app, so reading text never waits on a download. Outside
 // the archive: the engine reads it from a worker thread, by plain path.
-const LANGUAGE_DIR = path.join(__dirname, "../Assets/tessdata").replace("app.asar", "app.asar.unpacked");
+const LANGUAGE_DIR = path.join(electronDir, "Assets/tessdata").replace("app.asar", "app.asar.unpacked");
 // The worker holds the engine and its language data in memory. It's kept
 // for a run of snips, then let go.
 const IDLE_MS = 5 * 60 * 1000;
@@ -17,12 +14,13 @@ let idleTimer = null;
 async function worker() {
     clearTimeout(idleTimer);
     idleTimer = setTimeout(stop, IDLE_MS);
-    starting ??= createWorker("eng", 1, {
+    // Imported here, not at the top: only a snip needs the engine.
+    starting ??= import("tesseract.js").then(({ createWorker }) => createWorker("eng", 1, {
         langPath: LANGUAGE_DIR,
         // Read where it lies: no copy made beside the app, nothing fetched.
         cacheMethod: "none",
         gzip: false,
-    }).catch(err => {
+    })).catch(err => {
         starting = null;
         throw err;
     });

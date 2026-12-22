@@ -1,8 +1,9 @@
 import { BrowserWindow, desktopCapturer, ipcMain, screen } from "electron";
 import path from "path";
-import { fileURLToPath } from "url";
+import { electronDir } from "../paths.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PRELOAD = path.join(electronDir, "universal/snipOverlayPreload.js");
+const PAGE = path.join(electronDir, "Assets/snipOverlay.html");
 
 // Left open and forgotten, an overlay would cover the screen for good.
 const ABANDONED_MS = 2 * 60 * 1000;
@@ -113,7 +114,7 @@ export async function takeScreenSnip(hint) {
                 thickFrame: false,
                 backgroundColor: "#000000",
                 webPreferences: {
-                    preload: path.join(__dirname, "snipOverlayPreload.js"),
+                    preload: PRELOAD,
                     contextIsolation: true,
                     nodeIntegration: false,
                 },
@@ -137,7 +138,7 @@ export async function takeScreenSnip(hint) {
                     if (session?.windows.includes(win) && !session.windows.some(w => !w.isDestroyed() && w.isFocused())) end(null);
                 }, 150);
             });
-            win.loadFile(path.join(__dirname, "../Assets/snipOverlay.html"));
+            win.loadFile(PAGE);
         }
         if (!session.windows.length) end(null);
     });

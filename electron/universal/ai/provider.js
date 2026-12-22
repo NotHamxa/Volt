@@ -47,7 +47,7 @@
  * like command drafting that only want text back.
  */
 
-import Store from "electron-store";
+import Store from "../store.js";
 import { hasContent } from "./attachments.js";
 
 const registry = new Map();

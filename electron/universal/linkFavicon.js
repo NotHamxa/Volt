@@ -1,7 +1,6 @@
 import fs from 'fs';
 import { fileURLToPath, URL } from 'url';
 import path from 'path';
-import psl from 'psl';
 import {app} from "electron";
 
 const faviconDataPath = path.join(app.getPath('userData'), 'favicons');
@@ -12,6 +11,9 @@ export async function fetchFavicon(siteUrl) {
             fs.mkdirSync(faviconDataPath, {recursive: true});
         }
         const parsed = new URL(siteUrl);
+        // The public suffix list is a large table, loaded when a favicon is
+        // first wanted rather than on every start.
+        const { default: psl } = await import('psl');
         const parsedDomain = psl.parse(parsed.hostname);
         const rootDomain = parsedDomain.domain || parsed.hostname;
         const fileName = rootDomain + '.png';

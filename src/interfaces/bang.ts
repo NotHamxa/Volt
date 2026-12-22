@@ -1,9 +1,14 @@
+/**
+ * One search shortcut. The data file also carries a category, subcategory and
+ * rank for each (c, sc, r); nothing reads them, so the build leaves them out.
+ */
 export interface BangData{
-    c:string
+    /** The site's domain, for its favicon. */
     d:string
-    r:number
+    /** The site's name. */
     s:string
-    sc:string
+    /** What is typed after "!". */
     t:string
+    /** The search address, with {{{s}}} where the query goes. */
     u:string
 }

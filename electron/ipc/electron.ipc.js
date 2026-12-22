@@ -6,7 +6,6 @@ import { quickAnswer } from "../universal/quickAnswer.js";
 import { readSnippets } from "../universal/snippets.js";
 import { clearUsage, loadUsage, recordChoice, recordUse } from "../universal/usage.js";
 import { showNotification } from "../universal/notification.js";
-import { checkForUpdates } from "../universal/updater.js";
 import { executeUserCommand } from "../platform.js";
 
 // shell.openExternal hands the string to the OS, which on Windows will launch
@@ -132,7 +131,9 @@ export function registerElectronIpc({ hideMainWindow, cache, store }) {
 
     // Resolves { ok, message? }, ok false means no check is running, so the
     // renderer mustn't wait for an event that isn't coming.
-    ipcMain.handle("check-for-updates", () => checkForUpdates());
+    // Imported when asked for: the updater is a large module graph, and a
+    // static import here loaded it on every start, before the window.
+    ipcMain.handle("check-for-updates", async () => (await import("../universal/updater.js")).checkForUpdates());
 
     // Asked on every load until it's been closed: clearing it on the first
     // ask lost it whenever the page reloaded before it showed, every time

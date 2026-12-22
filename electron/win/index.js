@@ -35,7 +35,6 @@ export { getVolume, setVolume, toggleMute, getBrightness, setBrightness, pressMe
 
 // Foreground-window tracking (restore focus to the previous app when Volt hides).
 export {
-    initWindowFocusTracker,
     setOwnWindowHandle,
     captureForegroundWindow,
     restoreForegroundWindow,

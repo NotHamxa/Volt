@@ -1,4 +1,4 @@
-import Store from "electron-store";
+import Store from "../store.js";
 
 /**
  * Non-secret AI preferences, which provider and model to open with, and the

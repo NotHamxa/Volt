@@ -1,6 +1,6 @@
 import extractIcon from 'extract-file-icon';
 import fs from "fs";
-import {Jimp} from "jimp";
+import {nativeImage} from "electron";
 import {iconKey} from "./iconCache.js";
 
 
@@ -15,14 +15,10 @@ export async function extractAppLogo(filePath) {
             throw new Error("No icon found for file");
         }
 
-        const image = await Jimp.read(iconBuffer);
+        const image = nativeImage.createFromBuffer(iconBuffer);
+        if (image.isEmpty()) throw new Error("Icon could not be decoded");
 
-        image.resize({
-            w: targetSize,
-            h: targetSize
-        });
-
-        const buffer = await image.getBuffer("image/png");
+        const buffer = image.resize({ width: targetSize, height: targetSize, quality: "best" }).toPNG();
 
         return `data:image/png;base64,${buffer.toString("base64")}`;
     } catch (err) {

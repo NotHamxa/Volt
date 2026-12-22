@@ -1,14 +1,33 @@
 import path from "path";
 import fs from "fs";
 import { createHash } from "node:crypto";
-import { promisify } from "node:util";
-import xml2js from "xml2js";
-import { app } from "electron";
-import { Jimp } from "jimp";
+import { app, nativeImage } from "electron";
 import { extractAppLogo } from "./appLogo.js";
 
 const appDataPath = path.join(app.getPath('userData'), 'icons');
-const parseString = promisify(xml2js.parseString);
+
+/**
+ * A picture file, decoded. Read as bytes rather than by path: by path, a name
+ * ending "@2x" is taken to be double density and reports half its real size.
+ * Null if it isn't a picture Chromium can read.
+ */
+function readImage(filePath) {
+    const image = nativeImage.createFromBuffer(fs.readFileSync(filePath));
+    return image.isEmpty() ? null : image;
+}
+
+/**
+ * The package logo an AppxManifest names: <Properties><Logo>Assets\Store.png</Logo>.
+ * One element out of the whole file, so it's picked out rather than parsed.
+ */
+function manifestLogo(xml) {
+    const properties = /<(?:\w+:)?Properties\b[^>]*>([\s\S]*?)<\/(?:\w+:)?Properties>/.exec(xml)?.[1];
+    const logo = /<(?:\w+:)?Logo\b[^>]*>([\s\S]*?)<\/(?:\w+:)?Logo>/.exec(properties ?? "")?.[1];
+    return logo
+        ?.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+        .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&")
+        .trim() || null;
+}
 
 const validImageExtensions = [".png", ".jpg", ".jpeg"];
 
@@ -57,9 +76,11 @@ export const ICON_SIZE = 128;
  * often opaque rather than transparent, autocrop alone can't see it, and a
  * faint 1px frame around the edge defeats it entirely. The background colour is
  * therefore sampled from a ring just inside the border, skipping that frame.
+ *
+ * `data` is four bytes a pixel with alpha last. Nothing here cares which way
+ * round the colours are, so Windows' blue-first order needs no converting.
  */
-function contentBounds(image) {
-    const { width: w, height: h, data } = image.bitmap;
+function contentBounds({ width: w, height: h, data }) {
     const at = (x, y) => {
         const i = (y * w + x) * 4;
         return [data[i], data[i + 1], data[i + 2], data[i + 3]];
@@ -113,26 +134,33 @@ function contentBounds(image) {
  */
 export async function normaliseIcon(filePath, size = ICON_SIZE) {
     try {
-        const image = await Jimp.read(filePath);
-        const { width: w, height: h } = image.bitmap;
+        let image = readImage(filePath);
+        const { width: w, height: h } = image?.getSize() ?? {};
         if (!w || !h) return false;
 
-        const box = contentBounds(image);
+        const box = contentBounds({ width: w, height: h, data: image.toBitmap() });
         // Only crop when the artwork genuinely occupies a small part of the
         // canvas; anything larger is a design choice rather than padding.
         if (box && Math.max(box.w, box.h) / Math.max(w, h) < 0.75) {
             const pad = Math.round(Math.max(box.w, box.h) * 0.04);
             const x = Math.max(0, box.x - pad);
             const y = Math.max(0, box.y - pad);
-            image.crop({
+            image = image.crop({
                 x, y,
-                w: Math.min(w - x, box.w + pad * 2),
-                h: Math.min(h - y, box.h + pad * 2),
+                width: Math.min(w - x, box.w + pad * 2),
+                height: Math.min(h - y, box.h + pad * 2),
             });
         }
 
-        image.scaleToFit({ w: size, h: size });
-        await image.write(filePath);
+        // As large as fits the square, keeping its proportions.
+        const cropped = image.getSize();
+        const scale = Math.min(size / cropped.width, size / cropped.height);
+        image = image.resize({
+            width: Math.max(1, Math.round(cropped.width * scale)),
+            height: Math.max(1, Math.round(cropped.height * scale)),
+            quality: "best",
+        });
+        fs.writeFileSync(filePath, image.toPNG());
         return true;
     } catch (err) {
         console.warn("normaliseIcon failed:", filePath, err?.message);
@@ -166,13 +194,10 @@ export async function cacheAppIcon(app, appIconsCache) {
 }
 async function copyAppLogo(targetPath, endPath, width = 64) {
     try {
-        const image = await Jimp.read(targetPath);
-
-        image.resize({
-            w: width
-        });
-        const buffer = await image.getBuffer("image/png");
-        fs.writeFileSync(endPath, buffer);
+        const image = readImage(targetPath);
+        if (!image) return false;
+        // Only the width is given: the height follows, keeping its proportions.
+        fs.writeFileSync(endPath, image.resize({ width, quality: "best" }).toPNG());
         return true;
     } catch (error) {
         console.error("copyAppLogo failed:", error);
@@ -187,15 +212,9 @@ export async function cacheUwpIcon(app, appIconsCache) {
         return appIconsCache
     }
     const xml = fs.readFileSync(manifestPath, "utf8");
-    let manifest;
-    try {
-        manifest = await parseString(xml);
-    } catch (err) {
-        return appIconsCache
-    }
     let logoRelativePath;
     try {
-        logoRelativePath = manifest?.Package?.Properties?.[0]?.Logo?.[0];
+        logoRelativePath = manifestLogo(xml);
         if (!logoRelativePath) {
             return appIconsCache;
         }

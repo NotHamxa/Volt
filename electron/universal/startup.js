@@ -1,6 +1,6 @@
 import { cacheFolder } from "./folderCache.js";
 import { app } from "electron";
-import Store from "electron-store";
+import Store from "./store.js";
 import defaultCommands from "../data/commands.json" with { type: 'json' };
 import { sanitiseCommand, commandNameKey } from "./commandSchema.js";
 
@@ -45,9 +45,15 @@ export function initStoreState(cache) {
 }
 
 export async function loadFolderCache(cache) {
-    for (const path of cache.cachedFolders) {
-        await cacheFolder(path, cache, false);
+    // Walked side by side: one large folder no longer holds up the rest.
+    await Promise.all(cache.cachedFolders.map(folder => cacheFolder(folder, cache, false)));
+    // Search breaks ties by position, so the folders go back in the order
+    // they were added, whichever walk happened to finish first.
+    const ordered = {};
+    for (const folder of cache.cachedFolders) {
+        if (cache.cachedFoldersData[folder]) ordered[folder] = cache.cachedFoldersData[folder];
     }
+    cache.cachedFoldersData = ordered;
 }
 
 export function loadCommandsData(cache, store) {

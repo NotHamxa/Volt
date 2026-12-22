@@ -1,4 +1,4 @@
-import Store from "electron-store";
+import Store from "./store.js";
 
 // Constructed on first use rather than at import: electron-store needs an
 // Electron app context, and scoring code that only reads a usage map should
@@ -75,9 +75,9 @@ function migrate(now) {
     return items;
 }
 
-// Search reads usage on every keystroke, and each store.get() re-reads and
-// parses the whole config file from disk. Every write goes through this
-// module, so the in-memory copy stays authoritative.
+// Search reads usage on every keystroke, and it's stored as JSON text that
+// would be parsed again each time. Every write goes through this module, so
+// the parsed copy stays authoritative.
 let cached = null;
 
 export function loadUsage(now = Date.now()) {
@@ -88,7 +88,7 @@ export function loadUsage(now = Date.now()) {
     return cached;
 }
 
-// One set() call: each one rewrites the whole config file.
+// One set() call, so both halves reach the file together.
 function save(usage) {
     cached = usage;
     store().set({ [ITEMS_KEY]: JSON.stringify(usage.items), [CHOICES_KEY]: JSON.stringify(usage.choices) });

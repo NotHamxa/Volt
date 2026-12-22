@@ -1,5 +1,5 @@
 import fs from "fs";
-import Store from "electron-store";
+import Store from "../universal/store.js";
 import { loadApps } from "./apps/enumerate.js";
 import { loadSteamGames, cacheSteamPath } from "./apps/steam.js";
 import { cacheAppIcon, cacheUwpIcon, iconFilePath, iconKey, ensureIconDir, normaliseIcon } from "./apps/iconCache.js";

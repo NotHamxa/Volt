@@ -42,6 +42,10 @@ export function initWindowFocusTracker() {
         ps = null;
     });
 
+    // The blank line after the closing "@ is load-bearing: PowerShell reading
+    // commands from stdin holds a multi-line statement until an empty line
+    // ends it. Without one it never ran, READY never arrived, and every call
+    // into this helper was silently a no-op.
     ps.stdin.write(`Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;

@@ -33,6 +33,9 @@ export type ResolvedSearch = {
 export function asDirectUrl(raw: string): string | null {
     const url = raw.trim();
     if (!url || /\s/.test(url)) return null;
+    // A file path (C:\notes.txt, \\nas.local\share) has a dot too, and the URL
+    // parser will happily read a host out of it.
+    if (/^(["']?[a-z]:[\\/]|["']?[\\/]{2}|~[\\/]|%|file:)/i.test(url)) return null;
 
     const hasProtocol = /^https?:\/\//i.test(url);
     const isLocalhost = /^(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(url);

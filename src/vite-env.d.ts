@@ -14,6 +14,20 @@ type ProcessedSearchResult = {
 }
 
 declare global {
+    type Snippet = { id: string; name: string; text: string };
+    type OcrPack = "ppocr-small" | "ppocr-medium";
+    type OcrEngine = "tesseract" | OcrPack | "ai";
+    type OcrState = {
+        engine: OcrEngine;
+        /** `downloadBytes` is what choosing it now would fetch; the runtime is shared, so the second pack is smaller. */
+        packs: Record<OcrPack, { installed: boolean; downloadBytes: number; totalBytes: number }>;
+        /** `paid`: each read is billed to an API key rather than covered by a plan. */
+        ai: { available: boolean; label: string; paid: boolean };
+    };
+    type LevelControl = "volume" | "brightness";
+    /** `supported` is false where Windows can't set it: no sound device, or an external monitor. */
+    type ControlLevel = { level: number; muted?: boolean; supported: boolean };
+
     interface File {
         path: string;
     }

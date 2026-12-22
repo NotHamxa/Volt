@@ -9,6 +9,12 @@ import {initStoreState, loadFolderCache, loadCommandsData} from "./universal/sta
 import {sendInstallTelemetryIfNeeded} from "./universal/telemetry.js";
 import {createLaunchHotkeys} from "./universal/launchHotkeys.js";
 import { registerIpc } from "./ipc/index.js";
+import { ClipboardHistory } from "./universal/clipboardHistory.js";
+import { clipboardHistoryEnabled } from "./ipc/clipboard.ipc.js";
+import { createGlobalActions } from "./universal/globalActions.js";
+import { createAiCapture } from "./universal/aiCapture.js";
+import { registerScreenSnip } from "./universal/screenSnip.js";
+import { removeUnusedRuntime } from "./universal/ocrDownloads.js";
 import {createNotificationWindow, showNotification} from "./universal/notification.js";
 import {
     initWindowFocusTracker,
@@ -447,6 +453,57 @@ app.whenReady().then(async () => {
         }), 2000);
     }
     launchHotkeys.sync();
+
+    registerScreenSnip();
+    removeUnusedRuntime().catch(() => {});
+    aiCapture = createAiCapture({
+        getWindow: () => mainWindow,
+        showMainWindow,
+        showMainWindowInactive,
+        hideMainWindow,
+        clipboardHistory,
+        store,
+    });
+    globalActions = createGlobalActions({
+        store,
+        isTaken: (combo) => combo === openShortcut || !!launchHotkeys.owner(combo),
+        actions: {
+            "ai-selection": { label: "Ask AI about selection", storeKey: "aiSelectionBind", fallback: "Ctrl+Alt+Space", run: aiCapture.askAboutSelection },
+            "ai-screenshot": { label: "Screenshot to AI", storeKey: "aiScreenshotBind", fallback: "Ctrl+Alt+S", run: aiCapture.screenshotToAi },
+            "screen-text": { label: "Copy text from screen", storeKey: "screenTextBind", fallback: "Ctrl+Alt+T", run: aiCapture.textFromScreen },
+        },
+    });
+    globalActions.sync();
+    ipcMain.handle("get-global-binds", () => globalActions.all());
+    ipcMain.handle("set-global-bind", (_, id, binding) => globalActions.set(id, binding));
+    ipcMain.on("run-global-action", (_, id) => globalActions.run(id));
+    // "Ask AI" in Explorer's right-click menu. Kept in step with the
+    // setting on every launch, since an update can move the program. Only an
+    // installed Volt registers itself: a development run would leave the
+    // menu pointing at a build that isn't there tomorrow.
+    const explorerMenuWanted = () => store.get("explorerAskAi") !== false;
+    const syncExplorerMenu = () => (app.isPackaged
+        ? setExplorerMenu(explorerMenuWanted(), [process.execPath])
+        : Promise.resolve(false));
+    syncExplorerMenu().catch(() => {});
+    ipcMain.handle("get-explorer-menu", () => explorerMenuWanted());
+    ipcMain.handle("set-explorer-menu", async (_, enabled) => {
+        store.set("explorerAskAi", !!enabled);
+        await syncExplorerMenu();
+        return !!enabled;
+    });
+    // Started by that menu while Volt wasn't running.
+    queueAskPaths(askPathsIn(process.argv));
+
+    // An AI answer, put where the selection it was asked about still is.
+    ipcMain.handle("paste-text", async (_, text) => {
+        if (typeof text !== "string" || !text) return false;
+        await clipboard.writeText(text);
+        hideMainWindow();
+        // A pinned-open window stays put, and the keys would land in it.
+        if (mainWindow.isVisible()) return false;
+        return pasteIntoForeground();
+    });
 
     if (process.env.NODE_ENV !== "development") {
         // Loaded on demand: electron-updater is a large module graph, and

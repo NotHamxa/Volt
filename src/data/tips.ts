@@ -67,7 +67,7 @@ export const tips: Tip[] = [
         id: "open-as-admin",
         category: "Apps",
         title: "Open apps as Administrator",
-        body: "Right-click an app result and choose Open as Administrator to launch it elevated.",
+        body: "Right-click an app result and choose Run as administrator to launch it elevated.",
     },
     {
         id: "file-actions",

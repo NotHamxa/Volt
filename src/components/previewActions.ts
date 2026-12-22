@@ -7,8 +7,25 @@ export type PreviewActionId = "open" | "admin" | "openWith" | "location" | "copy
 export type PreviewAction = { id: PreviewActionId; label: string; icon: LucideIcon };
 
 /**
- * What can be done with a result from the pane, top to bottom. Shared with
- * the results list, which walks these with the arrow keys.
+ * Where a result lives on disk, or "" when it doesn't. An app's `path` is its
+ * shortcut when it has one and its exe otherwise; a Store app has neither,
+ * and a Steam game's is a steam:// address. A command's `path` is its script
+ * and a link's is its URL, so neither counts.
+ */
+export function diskPath(item: SearchQueryT): string {
+    if (item.type === "file" || item.type === "folder") return item.path ?? "";
+    if (item.type === "app") return [item.path, item.target].find(p => !!p && ABSOLUTE_PATH.test(p)) ?? "";
+    return "";
+}
+
+/** Steam starts its own games, and a Store app has no exe to hand to an elevated launch. */
+const canElevate = (item: SearchQueryT) => item.type === "app" && item.source !== "Steam" && !!(item.path || item.target);
+
+/**
+ * What can be done with a result, top to bottom. One list for the preview
+ * pane, the arrow keys that walk it, and the right-click menu, so the three
+ * can't offer different things for the same row. Only actions that will
+ * actually work for this result are listed.
  */
 export function previewActions(item: SearchQueryT | null): PreviewAction[] {
     if (!item) return [];
@@ -21,7 +38,7 @@ export function previewActions(item: SearchQueryT | null): PreviewAction[] {
         label: isCommand ? "Run" : type === "askAi" ? "Ask AI" : "Open",
         icon: isCommand ? Play : type === "askAi" ? Sparkles : SquareArrowOutUpRight,
     }];
-    if (type === "app") actions.push({ id: "admin", label: "Run as administrator", icon: ShieldCheck });
+    if (canElevate(item)) actions.push({ id: "admin", label: "Run as administrator", icon: ShieldCheck });
     if (type === "file" && path) actions.push({ id: "openWith", label: "Open with…", icon: AppWindowIcon });
     const onDisk = (type === "file" || type === "folder" || type === "app") && !!path;
     if (onDisk) {
@@ -29,6 +46,11 @@ export function previewActions(item: SearchQueryT | null): PreviewAction[] {
         actions.push({ id: "copyPath", label: "Copy path", icon: Copy });
     }
     if (type === "file" && path) actions.push({ id: "copyFile", label: "Copy file", icon: Files });
-    if (type === "link" && path) actions.push({ id: "copyPath", label: "Copy link", icon: Copy });
+    if (type === "link" && path) actions.push({ id: "copyLink", label: "Copy link", icon: Link2, divided: true });
+    if (isCommand && path) {
+        actions.push({ id: "copyCommand", label: "Copy command", icon: SquareTerminal, divided: true });
+        // Built-in commands aren't listed in Settings, so there's nothing to edit.
+        if (item.source === "custom") actions.push({ id: "editCommand", label: "Edit in Settings", icon: Settings2 });
+    }
     return actions;
 }

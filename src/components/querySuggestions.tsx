@@ -1,5 +1,5 @@
 import { Label } from "@/components/ui/label.tsx";
-import { useEffect, useLayoutEffect, useState, useMemo, useCallback, memo, useRef } from "react";
+import { Fragment, useEffect, useLayoutEffect, useState, useMemo, useCallback, memo, useRef } from "react";
 import {
     Folder,
     File,
@@ -72,7 +72,7 @@ import { positionalArgs } from "@/utils/commandArgs.ts";
 import { matchesCombo } from "@/data/keybindings.ts";
 import { getBinding } from "@/hooks/useKeybindings.ts";
 import PreviewPane from "@/components/previewPane.tsx";
-import { COMMAND_TYPES, previewActions, type PreviewActionId } from "@/components/previewActions.ts";
+import { COMMAND_TYPES, diskPath, previewActions, type PreviewActionId } from "@/components/previewActions.ts";
 import { useFileIcons } from "@/hooks/useFileIcons.ts";
 import { cachedFavicon, linkFavicon } from "@/utils/linkFavicons.ts";
 import { useOutletContext, useNavigate } from "react-router";
@@ -95,9 +95,11 @@ type QueryComponentProps = {
     fileIcon?: string;
     triggerContextMenu?: boolean;
     onContextMenuOpenChange?: (open: boolean) => void;
-    /** Runs a command the way Enter does: argument entry and confirmation included. */
-    onRequestRunCommand?: (item: SearchQueryT) => void;
-    onChosen?: (item: SearchQueryT) => void;
+    /**
+     * Runs one of the result's actions. A click is "open", the same thing
+     * Enter does: argument entry, confirmation and ranking included.
+     */
+    onAction?: (id: PreviewActionId, item: SearchQueryT) => void;
 };
 
 /**
@@ -227,8 +229,7 @@ const QueryComponent = memo(({
                                  unPinApp = () => { },
                                  triggerContextMenu = false,
                                  onContextMenuOpenChange,
-                                 onRequestRunCommand,
-                                 onChosen,
+                                 onAction,
                              }: QueryComponentProps) => {
     const { name, type, path } = item;
 
@@ -385,40 +386,22 @@ const QueryComponent = memo(({
                     the menu never offers one that can't work: no "Open file
                     location" for a command's script or a link's address. */}
                 <ContextMenuContent>
+                    {actions.map(({ id, label, icon: ActionIcon, divided }) => (
+                        <Fragment key={id}>
+                            {divided && <ContextMenuSeparator />}
+                            <ContextMenuItem onClick={() => onAction?.(id, item)}>
+                                <ActionIcon />
+                                {label}
+                            </ContextMenuItem>
+                        </Fragment>
+                    ))}
                     {type === "app" && <>
+                        <ContextMenuSeparator />
                         <ContextMenuItem onClick={handlePinToggle}>
                             {isAppPinned ? <PinOff /> : <Pin />}
                             {isAppPinned ? "Unpin from Start" : "Pin to Start"}
                         </ContextMenuItem>
-                        <ContextMenuSeparator />
                     </>}
-
-                    {type === "app" &&
-                        <ContextMenuItem onClick={handleOpenAsAdmin}>
-                            Open as Administrator
-                        </ContextMenuItem>
-                    }
-                    {path && type !== "setting" && (
-                        <>
-                            {type === "app" && <ContextMenuSeparator />}
-                            <ContextMenuItem onClick={handleOpenInExplorer}>
-                                Open file location
-                            </ContextMenuItem>
-                            <ContextMenuItem onClick={handleCopyPath}>
-                                Copy path
-                            </ContextMenuItem>
-                            {type === "file" && (
-                                <ContextMenuItem onClick={handleCopyFile}>
-                                    Copy file
-                                </ContextMenuItem>
-                            )}
-                            {type !== "app" && (
-                                <ContextMenuItem onClick={handleOpenWith}>
-                                    Open file with
-                                </ContextMenuItem>
-                            )}
-                        </>
-                    )}
                 </ContextMenuContent>
             </ContextMenu>
         </>
@@ -989,7 +972,7 @@ export default function QuerySuggestions({ query, clearQuery, logoMap }: IQueryS
     });
 
     // Changes with the query; rows get one identity for their whole life.
-    const requestRunCommand = useStableCallback(runCommandRequest);
+    const runRowAction = useStableCallback(runPreviewAction);
 
     const pinnedAppKeys = useMemo(() => {
         const set = new Set<string>();
@@ -1195,8 +1178,7 @@ export default function QuerySuggestions({ query, clearQuery, logoMap }: IQueryS
                                         fileIcon={iconFor(item)}
                                         triggerContextMenu={triggeredContextMenuIndex === itemIndex}
                                         onContextMenuOpenChange={handleContextMenuOpenChange}
-                                        onRequestRunCommand={requestRunCommand}
-                                        onChosen={recordChoice}
+                                        onAction={runRowAction}
                                     />
                                     )}
                                 </div>

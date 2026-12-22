@@ -409,7 +409,7 @@ export const claudeCodeProvider = registerProvider({
         return [MODE_CONTROL];
     },
 
-    async *send({ prompt, attachments, sessionId, history, model, settings, signal, toolless, requestPermission, trace }) {
+    async *send({ prompt, attachments, sessionId, history, model, settings, signal, toolless, requestPermission, trace, systemPrompt }) {
         let query;
         try {
             ({ query } = await loadSdk());
@@ -427,7 +427,7 @@ export const claudeCodeProvider = registerProvider({
         }
 
         const run = (turn) => runTurn({
-            query, cli, ...turn, attachments, model, settings, signal, toolless, requestPermission, trace,
+            query, cli, ...turn, attachments, model, settings, signal, toolless, requestPermission, trace, systemPrompt,
         });
         // A one-shot completion has no thread to resume or transcript to replay.
         if (toolless) yield* run({ sessionId: null, prompt });
@@ -447,7 +447,7 @@ function thinksAdaptively(model) {
 }
 
 /** One query() against the CLI. */
-async function* runTurn({ query, cli, prompt, attachments, sessionId, model, settings, signal, toolless, requestPermission, trace }) {
+async function* runTurn({ query, cli, prompt, attachments, sessionId, model, settings, signal, toolless, requestPermission, trace, systemPrompt }) {
     const root = workspaceDir();
     const attached = new Set((attachments ?? []).map(a => pathKey(a.path)));
 
@@ -478,6 +478,11 @@ async function* runTurn({ query, cli, prompt, attachments, sessionId, model, set
         ...(signal ? { abortController: toController(signal) } : {}),
         ...permissionOptions({ toolless, root, requestPermission, mode: resolveMode(settings), attached }),
     };
+
+    // A one-shot completion can replace the coding agent's long standing
+    // instructions with the one line its job needs; sending those costs about
+    // a second on every call. Conversations keep the full set.
+    if (toolless && systemPrompt) options.systemPrompt = systemPrompt;
 
     // A first-class option, not an env var, it accepts the same levels the
     // model reported as supported.

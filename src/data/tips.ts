@@ -88,7 +88,13 @@ export const tips: Tip[] = [
         body: "Settings → Commands lets you create custom commands that run scripts or open URLs from the search bar.",
     },
     {
-        id: "filter-results",
+        id: "screen-text",
+        category: "Shortcut",
+        title: "Copy text from anywhere on screen",
+        body: "Press Ctrl + Alt + T and drag over text in a picture, a video or an app that won't let you select. The lines it finds open in a card in the corner. Click the ones you want, or Copy all. If a snip comes out wrong, Recheck with AI reads it again. Better readers can be downloaded in Settings → General.",
+    },
+    {
+        id: "system-controls",
         category: "Search",
         title: "Volume, brightness and music from the search bar",
         body: "Type volume or brightness and move the slider with Left and Right, or type volume 40 and press Enter. Mute, play / pause, next track and previous track are there too.",

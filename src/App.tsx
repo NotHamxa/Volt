@@ -171,6 +171,8 @@ export default function App() {
         checkUpdateModal();
 
         const handleBlur = () => {
+            // Whatever was selected belongs to the visit that just ended.
+            setCapturedSelection(null);
             // Quietly: an unsaved settings edit outlives the window hiding, and
             // Settings is where you'll be when it comes back.
             leaveSettingsThen(locationRef.current, () => {

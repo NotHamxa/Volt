@@ -270,9 +270,10 @@ function collect(top, items, nq) {
 }
 
 /**
- * Scores every candidate in one pool, then splits the winners back into the
- * buckets the renderer expects. Selection is global: a strong file result is no
- * longer discarded just because other categories happen to have matches.
+ * Scores every candidate, apps, links, settings, commands, files and folders,
+ * in one pool and returns the best of them in one list. Nothing is rationed by
+ * kind: where a result lands depends only on how well it matches and how much
+ * it gets used.
  */
 export function processSearchQuery(appCache, commandsCache, cachedFolderData, usage, query, filters, now = Date.now(), links = []) {
     const q = normaliseString(query).trim();

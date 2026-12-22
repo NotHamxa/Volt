@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useNavigate, useSearchParams } from "react-router";
 import {
     Square, PanelLeft, Pin, PinOff, Plus, Trash2, ArrowUp, ArrowDown, MessageCircle, RotateCcw, Pencil, Check, ShieldAlert,
-    ScrollText, Paperclip, X, FileText, File as FileIcon, Image as ImageIcon,
+    ScrollText, Paperclip, X, FileText, File as FileIcon, Image as ImageIcon, ClipboardPaste, Loader2,
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import {
@@ -147,6 +147,8 @@ export default function AiPage() {
     const [dragging, setDragging] = useState(false);
     const dragDepth = useRef(0);
     const seededRef = useRef(false);
+    // The text selected in the app Volt was opened over, while that's still so.
+    const capturedSelection = useCapturedSelection();
     const lastChatIdRef = useRef<string | null>(null);
 
     // Each conversation has its own prompt box contents. `shownKeyRef` names
@@ -750,6 +752,21 @@ export default function AiPage() {
                             {turnStats && <TurnStats stats={turnStats} showCost={showCost} />}
                             <div className="flex items-center gap-0.5 -ml-1 opacity-0 group-hover/msg:opacity-100 focus-within:opacity-100 transition-opacity">
                                 {body && <CopyButton getText={() => body} label="Copy message" />}
+                                {/* Only while the text this was asked about is
+                                    still selected in the app behind Volt. */}
+                                {body && capturedSelection?.text && (
+                                    <button
+                                        onClick={async () => {
+                                            const pasted = await window.electron.pasteText(body.trim());
+                                            if (!pasted) window.electron.notify("Couldn't paste", "The answer is on your clipboard. Press Ctrl + V where you want it.");
+                                        }}
+                                        aria-label="Replace the selection with this"
+                                        title="Replace the selection with this"
+                                        className="flex items-center justify-center w-6 h-6 rounded-md text-tone-350 hover:text-tone-800 transition-colors cursor-pointer"
+                                    >
+                                        <ClipboardPaste size={11} />
+                                    </button>
+                                )}
                                 {m.traceId && (
                                     <button
                                         onClick={async () => {
@@ -848,7 +865,14 @@ export default function AiPage() {
                 {empty ? (
                     <div className="flex flex-col items-center gap-2.5 pb-5">
                         <img src={mark} alt="" className={`w-9 h-9 object-contain opacity-70 ${markTint}`} />
-                        <p className="text-12 text-tone-350">Ask anything</p>
+                        {loadingAsk ? (
+                            <p className="flex items-center gap-2 text-12 text-tone-450">
+                                <Loader2 size={13} className="animate-spin" />
+                                Loading your files
+                            </p>
+                        ) : (
+                            <p className="text-12 text-tone-350">Ask anything</p>
+                        )}
                         {provider && !provider.available && (
                             <p className="text-10 text-amber-300/60 text-center max-w-xs">
                                 {provider.detail}

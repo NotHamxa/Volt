@@ -34,4 +34,8 @@ export {
     setOwnWindowHandle,
     captureForegroundWindow,
     restoreForegroundWindow,
+    clipboardSequence,
+    pasteIntoForeground,
+    copySelectionInForeground,
+    foregroundProcess,
 } from "./windowFocus.js";

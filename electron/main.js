@@ -15,6 +15,8 @@ import {
     setOwnWindowHandle,
     captureForegroundWindow,
     restoreForegroundWindow,
+    pasteIntoForeground,
+    setExplorerMenu,
     loadAppData,
     revalidateAppIcons,
     appWatchPaths,
@@ -30,7 +32,38 @@ if (!app.requestSingleInstanceLock()) {
 }
 // Launching Volt again (Start menu, desktop shortcut) while it's already
 // running in the background should bring it up, not silently do nothing.
-app.on("second-instance", () => showMainWindow());
+// Explorer's "Ask AI" starts Volt with the clicked path in one argument.
+// A multi-selection starts it once per file, so they're gathered for a moment
+// and asked about together.
+const askPathsIn = (argv) => (argv ?? [])
+    .filter(arg => typeof arg === "string" && arg.startsWith("--ask-ai="))
+    .map(arg => arg.slice("--ask-ai=".length))
+    .filter(Boolean);
+let waitingAskPaths = [];
+let askTimer = null;
+let aiCapture = null;
+const flushAskPaths = async () => {
+    // Launched cold by the menu: the window and its page aren't up yet.
+    if (!aiCapture || cache.loadingAppCache) {
+        askTimer = setTimeout(flushAskPaths, 400);
+        return;
+    }
+    const paths = [...new Set(waitingAskPaths)];
+    waitingAskPaths = [];
+    if (!await aiCapture.askAboutFiles(paths)) showMainWindow();
+};
+const queueAskPaths = (paths) => {
+    if (!paths.length) return false;
+    waitingAskPaths.push(...paths);
+    clearTimeout(askTimer);
+    askTimer = setTimeout(flushAskPaths, 350);
+    return true;
+};
+// Launching Volt again (Start menu, desktop shortcut) while it's already
+// running should bring it up; the Explorer menu arrives the same way.
+app.on("second-instance", (_event, argv) => {
+    if (!queueAskPaths(askPathsIn(argv))) showMainWindow();
+});
 const store = new Store();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -101,6 +134,12 @@ folderWatcher.on("remove", async (root, removedPaths) => {
 })
 const showMainWindow = () => {
     if (!mainWindow) return;
+    // Already up, as it is after showMainWindowInactive: only the keyboard is
+    // still owed. Running the fade again would blink it off for a moment.
+    if (mainWindow.isVisible() && !mainWindow.isMinimized()) {
+        mainWindow.focus();
+        return;
+    }
     captureForegroundWindow();
 
     mainWindow.setOpacity(0);
@@ -113,6 +152,17 @@ const showMainWindow = () => {
     setTimeout(() => {
         mainWindow.setOpacity(1);
     }, 50);
+};
+/**
+ * On screen, but without taking the keyboard: the app underneath stays the
+ * one being typed into. For when Volt has something to show while it still
+ * needs that app to answer a key press, the copy that reads a selection.
+ */
+const showMainWindowInactive = () => {
+    if (!mainWindow || mainWindow.isVisible()) return;
+    captureForegroundWindow();
+    mainWindow.setOpacity(1);
+    mainWindow.showInactive();
 };
 let hidingWindow = false;
 /**
@@ -168,8 +218,8 @@ const launchHotkeys = createLaunchHotkeys({
 // Electron throws on names it can't parse, either way the old key stays.
 const changeOpenBind = async (binding)=>{
     if (binding === openShortcut) return true;
-    // Already Volt's own, as an app or link hotkey.
-    if (launchHotkeys.owner(binding)) return false;
+    // Already Volt's own, as an app or link hotkey, or one of the AI ones.
+    if (launchHotkeys.owner(binding) || globalActions?.owner(binding)) return false;
     let registered = false;
     try {
         registered = globalShortcut.register(binding, toggleMainWindow);

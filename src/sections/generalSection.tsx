@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, AlertTriangle, History, Power, Palette, Monitor, Sun, Moon } from "lucide-react";
+import { Check, AlertTriangle, ClipboardList, History, MousePointerClick, Power, Palette, Monitor, Sun, Moon } from "lucide-react";
 import { SettingCard, DeleteHistorySection, ResetAppData } from "@/components/settingsCard.tsx";
 import { SectionLead, GroupLabel, Toggle } from "@/components/settingsLayout.tsx";
 import { useTheme, ThemeChoice } from "@/theme.tsx";
@@ -46,6 +46,28 @@ export default function GeneralSettingsSection() {
     useEffect(() => {
         window.electron.getOpenOnStartup().then(v => setOpenOnStartup(v ?? false));
     }, []);
+
+    const [clipboardHistory, setClipboardHistory] = useState(true);
+    useEffect(() => {
+        window.clips.list("").then(result => setClipboardHistory(result.enabled));
+    }, []);
+    const toggleClipboardHistory = async (enabled: boolean) => {
+        setClipboardHistory(enabled);
+        await window.clips.setEnabled(enabled);
+    };
+    const clearClipboardHistory = async () => {
+        await window.clips.clear(true);
+        window.electron.notify("Clipboard history cleared", "Everything Volt had saved from your clipboard has been removed.");
+    };
+
+    const [explorerMenu, setExplorerMenu] = useState(true);
+    useEffect(() => {
+        window.electron.getExplorerMenu().then(setExplorerMenu);
+    }, []);
+    const toggleExplorerMenu = async (enabled: boolean) => {
+        setExplorerMenu(enabled);
+        await window.electron.setExplorerMenu(enabled);
+    };
 
     const toggleOpenOnStartup = async (enabled: boolean) => {
         setOpenOnStartup(enabled);

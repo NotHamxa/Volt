@@ -49,8 +49,12 @@ export function registerElectronIpc({ hideMainWindow, cache, store }) {
         showNotification({ title, message });
     });
 
-    ipcMain.handle("search-query", (_, query, searchFilters = []) => {
-        return processSearchQuery(
+    ipcMain.handle("search-query", async (_, query) => {
+        // A typed or pasted path is answered from the disk itself: it needn't
+        // be in an indexed folder, and nothing in the index is named like it.
+        const fromPath = await typedPathResults(query, RESULT_LIMIT);
+        if (fromPath?.length) return { results: fromPath };
+        const ranked = processSearchQuery(
             cache.appCache,
             cache.commandsCache,
             cache.cachedFoldersData,

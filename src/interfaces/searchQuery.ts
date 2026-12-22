@@ -20,4 +20,8 @@ export type SearchQueryT={
     normalisedName?:string
     shell?: "auto" | "cmd" | "powershell"
     args?: CommandArgDef[]
+    // Answer rows only (a sum, a conversion, a time, a date): how the query
+    // was read, and which sort of answer it is. `path` holds what Enter copies.
+    detail?: string
+    kind?: "calc" | "unit" | "currency" | "time" | "date"
 }

@@ -618,7 +618,10 @@ export default function QuerySuggestions({ query, clearQuery, logoMap }: IQueryS
 
     // An explicit bang or a typed-out address means the user has already told
     // us where they're going, so it takes the top slot ahead of any local guess.
-    const promoteWeb = Boolean(webEntry && (webEntry.resolved.hasExplicitBang || webEntry.resolved.isDirectUrl));
+    // Unless the query was a sum: "sqrt(2.5)" parses as a web address too, and
+    // the answer is what was being asked for.
+    const promoteWeb = Boolean(webEntry && (webEntry.resolved.hasExplicitBang || webEntry.resolved.isDirectUrl))
+        && results[0]?.type !== "answer";
 
     // Autocomplete only when the user has signalled web intent with a bang,
     // otherwise every app search would pull in remote suggestions.

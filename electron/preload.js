@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld("ocr", {
     cancelInstall: () => ipcRenderer.invoke("ocr-cancel-install"),
     remove: (pack) => ipcRenderer.invoke("ocr-remove", pack),
     onDownloadProgress: (callback) => listen("ocr-download-progress", callback),
+    onDownloadFinished: (callback) => listen("ocr-download-finished", callback),
 });
 contextBridge.exposeInMainWorld("controls", {
     get: (kind) => ipcRenderer.invoke("controls-get", kind),

@@ -23,6 +23,8 @@ declare global {
         packs: Record<OcrPack, { installed: boolean; downloadBytes: number; totalBytes: number }>;
         /** `paid`: each read is billed to an API key rather than covered by a plan. */
         ai: { available: boolean; label: string; paid: boolean };
+        /** The download running right now, if any. */
+        installing: { pack: OcrPack; done: number; total: number } | null;
     };
     type LevelControl = "volume" | "brightness";
     /** `supported` is false where Windows can't set it: no sound device, or an external monitor. */
@@ -397,6 +399,8 @@ declare global {
             cancelInstall: () => Promise<void>;
             remove: (pack: OcrPack) => Promise<OcrState>;
             onDownloadProgress: (callback: (progress: { pack: OcrPack; done: number; total: number }) => void) => () => void;
+            /** A download ended, however it went, whichever page started it. */
+            onDownloadFinished: (callback: (result: { pack: OcrPack; ok: boolean; detail?: string; state: OcrState }) => void) => () => void;
         };
         /** The system's volume, screen brightness and media keys. */
         controls: {

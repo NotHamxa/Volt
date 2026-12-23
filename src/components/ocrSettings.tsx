@@ -21,8 +21,21 @@ export default function OcrSettings() {
     const [problem, setProblem] = useState<string | null>(null);
 
     useEffect(() => {
-        window.ocr.state().then(setState);
-        return window.ocr.onDownloadProgress(setProgress);
+        // A download may already be running: this page is made anew each time
+        // Settings is opened, and a download carries on while Volt is hidden.
+        window.ocr.state().then(now => {
+            setState(now);
+            if (now.installing) setProgress(now.installing);
+        });
+        const offProgress = window.ocr.onDownloadProgress(setProgress);
+        // The end of a download is heard here, not from the call that began
+        // it: that call may have been made by a page that's gone since.
+        const offFinished = window.ocr.onDownloadFinished(result => {
+            setProgress(null);
+            setState(result.state);
+            if (!result.ok && result.detail !== "Download cancelled.") setProblem(result.detail ?? "The download failed.");
+        });
+        return () => { offProgress(); offFinished(); };
     }, []);
 
     const choose = useCallback(async (engine: OcrEngine) => {
@@ -34,9 +47,12 @@ export default function OcrSettings() {
         setProblem(null);
         setProgress({ pack, done: 0, total: 0 });
         const result = await window.ocr.install(pack);
-        setProgress(null);
-        setState(result.state);
-        if (!result.ok && result.detail !== "Download cancelled.") setProblem(result.detail ?? "The download failed.");
+        // Refused before it began (another one is running): nothing was
+        // started, so no "finished" follows to clear this.
+        if (!result.ok && result.detail === "Another download is already running.") {
+            setState(result.state);
+            setProgress(result.state.installing);
+        }
     }, []);
 
     const remove = useCallback(async (pack: OcrPack) => {

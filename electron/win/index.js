@@ -30,6 +30,9 @@ export { copyFileToClipboard, copyFilesToClipboard } from "./clipboard.js";
 export { setExplorerMenu } from "./explorerMenu.js";
 export { recognizeText } from "./ocr.js";
 
+// A picture of part of the screen, and putting one of Volt's windows in front.
+export { captureScreenRect as captureScreen, forceForeground as bringToFront } from "./native.js";
+
 // Volume, screen brightness and the media keys.
 export { getVolume, setVolume, toggleMute, getBrightness, setBrightness, pressMediaKey } from "./systemControls.js";
 
@@ -37,6 +40,7 @@ export { getVolume, setVolume, toggleMute, getBrightness, setBrightness, pressMe
 export {
     setOwnWindowHandle,
     captureForegroundWindow,
+    foreignForegroundWindow,
     restoreForegroundWindow,
     clipboardSequence,
     pasteIntoForeground,

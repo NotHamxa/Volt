@@ -10,7 +10,7 @@ import {
 import { readSnip } from "./textRecognition.js";
 import { aiReaderInfo } from "./aiTextReader.js";
 import { showSnippetCard } from "./snippetCard.js";
-import { takeScreenSnip } from "./screenSnip.js";
+import { takeScreenSnip, snipInProgress, cancelScreenSnip } from "./screenSnip.js";
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -159,7 +159,8 @@ export function createAiCapture({ getWindow, showMainWindow, showMainWindowInact
         const win = getWindow();
         if (win?.isVisible()) {
             hideMainWindow(false);
-            await sleep(200);
+            // A few frames for it to leave the screen.
+            await sleep(80);
         }
         return takeScreenSnip(hint);
     }
@@ -167,6 +168,8 @@ export function createAiCapture({ getWindow, showMainWindow, showMainWindowInact
     /** A snip of the screen, handed to a new AI chat. */
     async function screenshotToAi() {
         const win = getWindow();
+        // Pressed again with the overlay up: put it away, as Esc would.
+        if (snipInProgress()) { cancelScreenSnip(); return; }
         if (busy || !win || win.isDestroyed()) return;
         busy = true;
         try {
@@ -219,6 +222,7 @@ export function createAiCapture({ getWindow, showMainWindow, showMainWindowInact
      * Nothing is put on the clipboard, and nothing is saved.
      */
     async function textFromScreen() {
+        if (snipInProgress()) { cancelScreenSnip(); return; }
         if (busy) return;
         busy = true;
         let png = null;

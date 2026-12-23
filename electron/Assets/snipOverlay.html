@@ -49,11 +49,31 @@
         let from = null;
         let finished = false;
 
+        // The window is kept between snips, so each one starts from scratch.
+        function start() {
+            finished = false;
+            from = null;
+            box.style.display = 'none';
+            size.style.display = 'none';
+            dim.style.display = 'block';
+            hint.style.display = 'block';
+            close.style.display = 'flex';
+        }
+
         window.snipOverlay.onShow(({ image, hint: words }) => {
+            start();
             hint.textContent = (words || 'Drag to select') + '  ·  Esc to cancel';
-            // Shown only once the picture is painted, or the first thing seen is a black screen.
-            shot.onload = () => requestAnimationFrame(() => requestAnimationFrame(() => window.snipOverlay.ready()));
+            // The window is up but see-through until this says the picture
+            // is painted: two frames on, the first has reached the screen.
+            const painted = () => requestAnimationFrame(() => requestAnimationFrame(() => window.snipOverlay.ready()));
             shot.src = image;
+            shot.decode().then(painted, painted);
+        });
+
+        // Put away: drop the picture, so the next snip can't open on it.
+        window.snipOverlay.onReset(() => {
+            finished = true;
+            shot.removeAttribute('src');
         });
 
         const rectTo = (e) => ({

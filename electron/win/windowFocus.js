@@ -32,6 +32,12 @@ export function captureForegroundWindow() {
     lastForeignHwnd = windowProcessId(hwnd) === process.pid ? null : hwnd;
 }
 
+/** The window in front, as a handle, unless it is one of Volt's own: then 0. */
+export function foreignForegroundWindow() {
+    const hwnd = Number(GetForegroundWindow());
+    return hwnd && windowProcessId(hwnd) !== process.pid ? hwnd : 0;
+}
+
 export function restoreForegroundWindow() {
     if (!lastForeignHwnd) return;
     const hwnd = lastForeignHwnd;

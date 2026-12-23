@@ -53,6 +53,103 @@ export function processName(processId) {
     }
 }
 
+// ─── focus ───────────────────────────────────────────────────────────────────
+
+const GetCurrentThreadId = kernel32.func("uint32 __stdcall GetCurrentThreadId()");
+const AttachThreadInput = user32.func("bool __stdcall AttachThreadInput(uint32 from, uint32 to, bool attach)");
+const BringWindowToTop = user32.func("bool __stdcall BringWindowToTop(uintptr_t window)");
+const GetWindowThread = user32.func("uint32 __stdcall GetWindowThreadProcessId(uintptr_t window, void *processId)");
+
+/**
+ * Puts one of Volt's own windows in front and gives it the keyboard, when
+ * Windows would refuse the plain request: it only honours one from the app
+ * that had the last key press, and by the time a window is ready that may be
+ * someone else. Joining the foreground window's input queue for the moment
+ * of the call is the accepted way round it. True if the window ended up in front.
+ */
+export function forceForeground(window) {
+    if (!window) return false;
+    if (Number(GetForegroundWindow()) === window) return true;
+    const mine = GetCurrentThreadId();
+    const theirs = GetWindowThread(Number(GetForegroundWindow()), null);
+    const joined = !!theirs && theirs !== mine && AttachThreadInput(mine, theirs, true);
+    try {
+        BringWindowToTop(window);
+        SetForegroundWindow(window);
+    } finally {
+        if (joined) AttachThreadInput(mine, theirs, false);
+    }
+    return Number(GetForegroundWindow()) === window;
+}
+
+// ─── screen capture ──────────────────────────────────────────────────────────
+
+const gdi32 = koffi.load("gdi32.dll");
+
+koffi.struct("BITMAPINFOHEADER", {
+    biSize: "uint32", biWidth: "int32", biHeight: "int32", biPlanes: "uint16", biBitCount: "uint16",
+    biCompression: "uint32", biSizeImage: "uint32", biXPelsPerMeter: "int32", biYPelsPerMeter: "int32",
+    biClrUsed: "uint32", biClrImportant: "uint32",
+});
+
+const GetDC = user32.func("uintptr_t __stdcall GetDC(uintptr_t window)");
+const ReleaseDC = user32.func("int __stdcall ReleaseDC(uintptr_t window, uintptr_t dc)");
+const CreateCompatibleDC = gdi32.func("uintptr_t __stdcall CreateCompatibleDC(uintptr_t dc)");
+const CreateCompatibleBitmap = gdi32.func("uintptr_t __stdcall CreateCompatibleBitmap(uintptr_t dc, int width, int height)");
+const SelectObject = gdi32.func("uintptr_t __stdcall SelectObject(uintptr_t dc, uintptr_t object)");
+const DeleteObject = gdi32.func("bool __stdcall DeleteObject(uintptr_t object)");
+const DeleteDC = gdi32.func("bool __stdcall DeleteDC(uintptr_t dc)");
+const BitBlt = gdi32.func("bool __stdcall BitBlt(uintptr_t to, int x, int y, int width, int height, uintptr_t from, int fromX, int fromY, uint32 operation)");
+const GetDIBits = gdi32.func("int __stdcall GetDIBits(uintptr_t dc, uintptr_t bitmap, uint32 firstLine, uint32 lines, void *bits, _Inout_ BITMAPINFOHEADER *info, uint32 usage)");
+
+const SRCCOPY = 0x00CC0020;
+// Includes windows drawn as layers (tooltips, menus, anything translucent).
+const CAPTUREBLT = 0x40000000;
+
+/**
+ * What is on screen in a rectangle, as raw pixels: four bytes each, blue
+ * first, rows top to bottom, which is the layout Electron's nativeImage takes.
+ * The rectangle is in real screen pixels, across all displays. Null if
+ * Windows wouldn't hand the picture over.
+ *
+ * Copied straight from the desktop, which takes a few milliseconds. Electron's
+ * own screen capture took most of a second to do the same.
+ */
+export function captureScreenRect({ x, y, width, height }) {
+    if (!(width > 0 && height > 0)) return null;
+    const screenDc = GetDC(0);
+    if (!screenDc) return null;
+    let memoryDc = 0;
+    let bitmap = 0;
+    try {
+        memoryDc = CreateCompatibleDC(screenDc);
+        bitmap = CreateCompatibleBitmap(screenDc, width, height);
+        if (!memoryDc || !bitmap) return null;
+        const previous = SelectObject(memoryDc, bitmap);
+        const copied = BitBlt(memoryDc, 0, 0, width, height, screenDc, x, y, SRCCOPY | CAPTUREBLT);
+        // A bitmap can't be read while a device context still holds it.
+        SelectObject(memoryDc, previous);
+        if (!copied) return null;
+
+        const pixels = Buffer.allocUnsafe(width * height * 4);
+        const info = {
+            biSize: 40, biWidth: width, biHeight: -height, biPlanes: 1, biBitCount: 32,
+            biCompression: 0, biSizeImage: 0, biXPelsPerMeter: 0, biYPelsPerMeter: 0, biClrUsed: 0, biClrImportant: 0,
+        };
+        if (GetDIBits(screenDc, bitmap, 0, height, pixels, info, 0) !== height) return null;
+
+        // The desktop has no transparency, but the fourth byte comes back as
+        // whatever was lying there, often zero, which would read as invisible.
+        const words = new Uint32Array(pixels.buffer, pixels.byteOffset, width * height);
+        for (let i = 0; i < words.length; i++) words[i] |= 0xFF000000;
+        return pixels;
+    } finally {
+        if (bitmap) DeleteObject(bitmap);
+        if (memoryDc) DeleteDC(memoryDc);
+        ReleaseDC(0, screenDc);
+    }
+}
+
 // ─── sound ───────────────────────────────────────────────────────────────────
 // Windows has no command for "set the volume to 40%": the level lives behind
 // the Core Audio COM interfaces. This is the smallest slice of them that can

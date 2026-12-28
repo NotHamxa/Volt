@@ -18,10 +18,12 @@ export default function AllAppsPage() {
     return (
         <motion.div
             key="all-apps"
-            initial={{ opacity: 0, x: 20 }}
+            // A short slide, and readable from its first frame: drawing a
+            // couple of hundred tiles drops the frames a fade from nothing
+            // needs, which left the list invisible for a moment.
+            initial={{ opacity: 0.6, x: 10 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 20 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            transition={{ duration: 0.14, ease: "easeOut" }}
             className="w-full flex-1 min-h-0"
         >
             <AllApps

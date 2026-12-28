@@ -43,26 +43,14 @@ const NAV: NavItem[] = [
     { id: "about",    label: "About",            short: "About",   icon: Info },
 ];
 
-function AnimatedSection({ active, children }: { active: boolean; children: ReactNode }) {
+function AnimatedSection({ active, animate, children }: { active: boolean; animate: boolean; children: ReactNode }) {
     // Only the active section participates in layout, prevents the content
     // area from briefly doubling in height during a tab switch (which pushes
     // the app footer around).
-    const [fadeIn, setFadeIn] = useState(false);
-    useEffect(() => {
-        if (active) {
-            setFadeIn(false);
-            const id = requestAnimationFrame(() => requestAnimationFrame(() => setFadeIn(true)));
-            return () => cancelAnimationFrame(id);
-        }
-    }, [active]);
-
     if (!active) return null;
-
-    return (
-        <div className={`transition-opacity duration-150 ease-out ${fadeIn ? "opacity-100" : "opacity-0"}`}>
-            {children}
-        </div>
-    );
+    // A section switched to fades in. The one Settings opens on doesn't: it is
+    // the page arriving, and a page that starts out invisible reads as slow.
+    return <div className={animate ? "animate-in fade-in duration-150 ease-out" : undefined}>{children}</div>;
 }
 
 /**
@@ -116,10 +104,16 @@ export default function SettingsPage() {
     const [searchParams] = useSearchParams();
     // Opened at a section when sent here for one, the AI view does this when
     // nothing is set up yet.
-    const [activeSection, setActiveSection] = useState<SectionId>(() => {
+    const [activeSection, setActiveSectionState] = useState<SectionId>(() => {
         const asked = searchParams.get("section");
         return NAV.find(n => n.id === asked)?.id ?? "settings";
     });
+    // False until a section is switched to; see AnimatedSection.
+    const [switched, setSwitched] = useState(false);
+    const setActiveSection = useCallback((id: SectionId) => {
+        setSwitched(true);
+        setActiveSectionState(id);
+    }, []);
     const setupAi = searchParams.get("setup") === "1";
     const [pendingSection, setPendingSection] = useState<SectionId | null>(null);
     // Where "Discard" goes when the unsaved edit was in the way of leaving
@@ -191,7 +185,7 @@ export default function SettingsPage() {
         };
         window.addEventListener("walkthrough:settings-section", show);
         return () => window.removeEventListener("walkthrough:settings-section", show);
-    }, []);
+    }, [setActiveSection]);
 
     const confirmDiscard = () => {
         hasUnsavedRef.current = false;
@@ -446,37 +440,37 @@ export default function SettingsPage() {
                         <h1 className="text-17 font-semibold tracking-[-0.02em] text-tone-900 mb-4">
                             {current?.label}
                         </h1>
-                        <AnimatedSection active={activeSection === "settings"}>
+                        <AnimatedSection animate={switched} active={activeSection === "settings"}>
                             <GeneralSettingsSection />
                         </AnimatedSection>
-                        <AnimatedSection active={activeSection === "keys"}>
+                        <AnimatedSection animate={switched} active={activeSection === "keys"}>
                             <KeysSection onRecordingChange={setHasUnsaved} />
                         </AnimatedSection>
-                        <AnimatedSection active={activeSection === "apps"}>
+                        <AnimatedSection animate={switched} active={activeSection === "apps"}>
                             <AppsSection onRecordingChange={setHasUnsaved} />
                         </AnimatedSection>
-                        <AnimatedSection active={activeSection === "links"}>
+                        <AnimatedSection animate={switched} active={activeSection === "links"}>
                             <LinksSection onRecordingChange={setHasUnsaved} />
                         </AnimatedSection>
-                        <AnimatedSection active={activeSection === "folders"}>
+                        <AnimatedSection animate={switched} active={activeSection === "folders"}>
                             <FoldersSection />
                         </AnimatedSection>
-                        <AnimatedSection active={activeSection === "commands"}>
+                        <AnimatedSection animate={switched} active={activeSection === "commands"}>
                             <CommandsSection onUnsavedChange={setHasUnsaved} />
                         </AnimatedSection>
-                        <AnimatedSection active={activeSection === "snippets"}>
+                        <AnimatedSection animate={switched} active={activeSection === "snippets"}>
                             <SnippetsSection onUnsavedChange={setHasUnsaved} />
                         </AnimatedSection>
-                        <AnimatedSection active={activeSection === "bangs"}>
+                        <AnimatedSection animate={switched} active={activeSection === "bangs"}>
                             <QuickBangsSection />
                         </AnimatedSection>
-                        <AnimatedSection active={activeSection === "ai"}>
+                        <AnimatedSection animate={switched} active={activeSection === "ai"}>
                             <AiSection arrivedForSetup={setupAi} />
                         </AnimatedSection>
-                        <AnimatedSection active={activeSection === "tips"}>
+                        <AnimatedSection animate={switched} active={activeSection === "tips"}>
                             <TipsSection />
                         </AnimatedSection>
-                        <AnimatedSection active={activeSection === "about"}>
+                        <AnimatedSection animate={switched} active={activeSection === "about"}>
                             <AboutSection />
                         </AnimatedSection>
                     </div>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Unlock, Lock, Loader2, RefreshCw } from "lucide-react";
 import { GitHub } from "@/components/icons/github.tsx";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip.tsx";
@@ -19,44 +19,62 @@ import { comboParts, hasCommandModifier, matchesCombo } from "@/data/keybindings
 import { getBinding, loadKeybindings, useKeybindings } from "@/hooks/useKeybindings.ts";
 import { useUpdateStatus } from "@/hooks/useUpdateStatus.ts";
 
+/**
+ * A page that is fetched when first wanted, then opens like one that was
+ * never deferred.
+ *
+ * React's own lazy() waits for its file even when that file is already in
+ * memory, and a page that waits is held back for a third of a second behind
+ * whatever stands in for it. So once the file is here the page is rendered
+ * straight from it, and lazy() is only the path for a page opened before its
+ * file arrived.
+ */
+function lazyPage<P extends object>(load: () => Promise<{ default: ComponentType<P> }>) {
+    let ready: ComponentType<P> | null = null;
+    let loading: Promise<{ default: ComponentType<P> }> | null = null;
+    const preload = () => (loading ??= load().then(
+        module => { ready = module.default; return module; },
+        err => { loading = null; throw err; },
+    ));
+    const Waiting = lazy(preload);
+    function Page(props: P) {
+        // Chosen once per visit: swapping from one to the other midway would
+        // be a different component, and the page would start over.
+        const [Loaded] = useState<ComponentType<P>>(() => ready ?? Waiting);
+        return <Loaded {...props} />;
+    }
+    return Object.assign(Page, { preload });
+}
+
 // Home and search are the launcher, and load with it. Everything else is
 // fetched when first wanted, so a start only pays for what it shows: the AI
 // view alone (markdown, maths, syntax highlighting) is most of the bundle.
-const pages = {
-    settings: () => import("@/pages/settingsPage.tsx"),
-    ai: () => import("@/pages/aiPage.tsx"),
-    allApps: () => import("@/pages/allAppsPage.tsx"),
-    clipboard: () => import("@/pages/clipboardPage.tsx"),
-    selection: () => import("@/pages/selectionPage.tsx"),
-    browse: () => import("@/pages/browsePage.tsx"),
-};
-const SettingsPage = lazy(pages.settings);
-const AiPage = lazy(pages.ai);
-const AllAppsPage = lazy(pages.allApps);
-const ClipboardPage = lazy(pages.clipboard);
-const SelectionPage = lazy(pages.selection);
-const BrowsePage = lazy(pages.browse);
+const SettingsPage = lazyPage(() => import("@/pages/settingsPage.tsx"));
+const AiPage = lazyPage(() => import("@/pages/aiPage.tsx"));
+const AllAppsPage = lazyPage(() => import("@/pages/allAppsPage.tsx"));
+const ClipboardPage = lazyPage(() => import("@/pages/clipboardPage.tsx"));
+const SelectionPage = lazyPage(() => import("@/pages/selectionPage.tsx"));
+const BrowsePage = lazyPage(() => import("@/pages/browsePage.tsx"));
 // Seen once per install, per update, or on request.
 const IntroModal = lazy(() => import("@/components/modal/introModal.tsx").then(m => ({ default: m.IntroModal })));
 const UpdateModal = lazy(() => import("@/components/modal/updateModal.tsx").then(m => ({ default: m.UpdateModal })));
 const Walkthrough = lazy(() => import("@/components/walkthrough.tsx").then(m => ({ default: m.Walkthrough })));
 
-/** A lazily loaded page. Navigation is a transition, so the page being left stays up until this one is ready. */
-const page = (node: ReactNode) => <Suspense fallback={null}>{node}</Suspense>;
-
 /**
- * Fetches the lazy pages once the app is up and idle, so the first visit to
- * one doesn't wait on its file. Idle time only: nothing here is needed yet.
+ * Fetches the lazy pages once the app is up, lightest first, so a visit to
+ * one doesn't wait on its file. In idle time when there is any, but not only
+ * then: Volt starts hidden, and a hidden window is never called idle.
  */
 function preloadPages() {
-    const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 200));
-    const queue = Object.values(pages);
+    const queue = [SettingsPage, ClipboardPage, AllAppsPage, SelectionPage, BrowsePage, AiPage];
     const next = () => {
-        const load = queue.shift();
-        if (!load) return;
-        load().catch(() => { /* loaded again when it's opened */ }).finally(() => idle(next));
+        const page = queue.shift();
+        if (!page) return;
+        page.preload().catch(() => { /* loaded again when it's opened */ }).finally(() => {
+            window.requestIdleCallback(next, { timeout: 300 });
+        });
     };
-    idle(next);
+    window.requestIdleCallback(next, { timeout: 1000 });
 }
 
 /** True from the first time `value` is, so a lazy overlay stays mounted to play its exit. */
@@ -497,6 +515,12 @@ export default function App() {
 
             <div className="grow min-h-0 flex flex-col">
                 <ErrorBoundary>
+                {/* One boundary, above every route and always mounted. A
+                    navigation is a transition, and a transition only keeps the
+                    page being left on screen for a boundary that was already
+                    there: one made per page showed its empty stand-in at once,
+                    a blank window between the two pages. */}
+                <Suspense fallback={null}>
                 <Routes>
                     <Route
                         path="/"
@@ -514,15 +538,16 @@ export default function App() {
                         }
                     >
                         <Route index element={<HomePage />} />
-                        <Route path="all" element={page(<AllAppsPage />)} />
+                        <Route path="all" element={<AllAppsPage />} />
                         <Route path="search" element={<SearchPage />} />
-                        <Route path="ai" element={page(<AiPage />)} />
-                        <Route path="clipboard" element={page(<ClipboardPage />)} />
-                        <Route path="selection" element={page(<SelectionPage />)} />
-                        <Route path="browse" element={page(<BrowsePage />)} />
+                        <Route path="ai" element={<AiPage />} />
+                        <Route path="clipboard" element={<ClipboardPage />} />
+                        <Route path="selection" element={<SelectionPage />} />
+                        <Route path="browse" element={<BrowsePage />} />
                     </Route>
-                    <Route path="/settings" element={page(<SettingsPage />)} />
+                    <Route path="/settings" element={<SettingsPage />} />
                 </Routes>
+                </Suspense>
                 </ErrorBoundary>
             </div>
 

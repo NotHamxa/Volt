@@ -4,8 +4,8 @@ import fsp from "fs/promises";
 import path from "path";
 import { recognizeText as windowsRead } from "../platform.js";
 import { layOutLines, plainPunctuation } from "./textLines.js";
-import { tesseractRead } from "./tesseractEngine.js";
-import { ppocrRead, ppocrReady } from "./ppocrEngine.js";
+import { tesseractRead, tesseractWarm } from "./tesseractEngine.js";
+import { ppocrRead, ppocrReady, ppocrWarm } from "./ppocrEngine.js";
 import { aiRead } from "./aiTextReader.js";
 
 /**
@@ -67,6 +67,19 @@ async function withWindows(png) {
     } finally {
         fsp.unlink(file).catch(() => {});
     }
+}
+
+/**
+ * Gets the chosen reader loaded before there is anything to read. Called as a
+ * snip begins, so the engine starts up while the user is still dragging and
+ * the read that follows doesn't wait on it.
+ */
+export function warmReader(store) {
+    const engine = chosenEngine(store);
+    if (engine === "ai") return;
+    const size = engine === "ppocr-medium" ? "medium" : "small";
+    if (engine !== "tesseract" && ppocrReady(size)) ppocrWarm(size, store);
+    else tesseractWarm();
 }
 
 /**

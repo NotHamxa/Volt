@@ -1,112 +1,130 @@
-import fs from "fs";
+import { utilityProcess } from "electron";
 import path from "path";
-import { createRequire } from "module";
-import { characterTable, readText } from "./ppocr.js";
+import { electronDir } from "../paths.js";
 import { assetPath, packState, runtimeDir } from "./ocrDownloads.js";
 
-// Held for a run of snips, then released: the larger model keeps a few
-// hundred megabytes of graphics memory while loaded.
-const IDLE_MS = 5 * 60 * 1000;
-// A laptop's graphics adapters are listed in an order that says nothing about
-// which is fastest, and the first is usually the weak one built into the
-// processor. So each is timed once, on a blank image of a typical size.
-const TRIAL_SHAPE = [1, 3, 736, 1280];
-const MAX_ADAPTERS = 4;
+// The reader runs in a process of its own (electron/ocrWorker.js), started
+// for a snip and ended a little after the last one. Loaded, it holds several
+// hundred megabytes; it used to be kept inside the app for five minutes after
+// every snip, and what it handed back afterwards was never quite all of it.
+//
+// Long enough for a second go at a snip that missed. A later one doesn't wait
+// on the load either: it starts as the overlay comes up, while the area is
+// still being dragged over.
+const IDLE_MS = 30 * 1000;
 
-let ort = null;
-let loaded = null;     // { size, device, detector, recogniser, characters }
+// The one worker, if any: { child, size, waiting: Map(id → { resolve, reject }), loading, exited }.
+let worker = null;
 let idleTimer = null;
+let nextId = 0;
 
-function runtime() {
-    // Loaded from where it was downloaded to, not from the app's own modules.
-    ort ??= createRequire(path.join(runtimeDir(), "index.js"))("onnxruntime-node");
-    return ort;
+/** An error for whoever was waiting on a worker that Volt itself ended. */
+function stopped() {
+    const err = new Error("The text reader was stopped.");
+    err.stopped = true;
+    return err;
 }
 
-const providersFor = (device) => (device === "cpu" ? ["cpu"] : [{ name: "dml", deviceId: Number(device.slice(4)) }, "cpu"]);
+/** Ends the worker, and with it everything it had loaded. Resolves once the process is gone. */
+function stop(target = worker) {
+    if (!target) return Promise.resolve();
+    if (target === worker) {
+        worker = null;
+        clearTimeout(idleTimer);
+    }
+    for (const { reject } of target.waiting.values()) reject(stopped());
+    target.waiting.clear();
+    return new Promise(resolve => {
+        if (target.exited) return resolve();
+        target.child.once("exit", resolve);
+        // Not waited on for ever: nothing here is worth holding a caller up for.
+        setTimeout(resolve, 3000);
+        try { target.child.kill(); } catch { resolve(); }
+    });
+}
 
-const open = (file, device) => runtime().InferenceSession.create(file, {
-    executionProviders: providersFor(device),
-    graphOptimizationLevel: "all",
-    // Errors only. It otherwise notes, on every load, that a few bookkeeping
-    // steps run on the processor, which is how it is meant to work.
-    logSeverityLevel: 3,
-});
-
-async function release() {
+/** Puts the end off: called whenever the worker is used, and again when it answers. */
+function keepFor(target) {
+    if (target !== worker) return;
     clearTimeout(idleTimer);
-    const old = loaded;
-    loaded = null;
-    try { await old?.detector.release(); } catch { /* already released */ }
-    try { await old?.recogniser.release(); } catch { /* already released */ }
+    idleTimer = setTimeout(() => {
+        // Still working something out: look again when the time is next up.
+        if (worker === target && target.waiting.size) keepFor(target);
+        else stop(target);
+    }, IDLE_MS);
+}
+
+function ask(target, message) {
+    return new Promise((resolve, reject) => {
+        const id = ++nextId;
+        target.waiting.set(id, { resolve, reject });
+        keepFor(target);
+        try {
+            target.child.postMessage({ id, ...message });
+        } catch (err) {
+            target.waiting.delete(id);
+            reject(err);
+        }
+    });
+}
+
+function start(size, store) {
+    const child = utilityProcess.fork(path.join(electronDir, "ocrWorker.js"), [], { serviceName: "Volt text reader" });
+    const target = { child, size, waiting: new Map(), loading: null, exited: false };
+    child.on("message", ({ id, ok, error, ...answer }) => {
+        const asked = target.waiting.get(id);
+        if (!asked) return;
+        target.waiting.delete(id);
+        keepFor(target);
+        if (ok) asked.resolve(answer);
+        else asked.reject(new Error(error || "The text reader failed."));
+    });
+    // Gone by itself (a graphics driver can take the process with it): whoever
+    // is waiting hears about it, and the next snip starts a fresh one.
+    child.on("exit", () => {
+        target.exited = true;
+        if (worker === target) {
+            worker = null;
+            clearTimeout(idleTimer);
+        }
+        for (const { reject } of target.waiting.values()) reject(new Error("The text reader stopped unexpectedly."));
+        target.waiting.clear();
+    });
+
+    // Remembered between launches. Measured again if the fast choice stops
+    // working: a graphics card removed, a driver changed.
+    const saved = store.get("ocrDevice");
+    const device = typeof saved === "string" && /^(cpu|dml:\d)$/.test(saved) ? saved : null;
+    target.loading = ask(target, {
+        op: "load",
+        runtimeDir: runtimeDir(),
+        detector: assetPath(`det-${size}`),
+        recogniser: assetPath(`rec-${size}`),
+        characters: assetPath("characters"),
+        device,
+    }).then(({ device: used, remember }) => {
+        if (remember) {
+            if (used !== saved) store.set("ocrDevice", used);
+        } else {
+            store.delete("ocrDevice");
+        }
+        return target;
+    }).catch(err => {
+        stop(target);
+        throw err;
+    });
+    return target;
 }
 
 /**
- * The fastest place to run: one of the graphics adapters ("dml:0", "dml:1"…)
- * or "cpu". Timed with the detector, the heavier of the two models.
+ * The worker with this size of model loaded. A read that arrives while the
+ * models are being warmed waits for that load, not for a second one.
  */
-async function fastestDevice(detectorFile) {
-    const api = runtime();
-    const blank = new api.Tensor("float32", new Float32Array(TRIAL_SHAPE.reduce((a, b) => a * b, 1)), TRIAL_SHAPE);
-    let best = { device: "cpu", ms: Infinity };
-    for (const device of [...Array.from({ length: MAX_ADAPTERS }, (_, i) => `dml:${i}`), "cpu"]) {
-        let session = null;
-        try {
-            session = await open(detectorFile, device);
-            const feeds = { [session.inputNames[0]]: blank };
-            await session.run(feeds);                 // the first run pays for setup
-            const start = performance.now();
-            await session.run(feeds);
-            const ms = performance.now() - start;
-            if (ms < best.ms) best = { device, ms };
-        } catch {
-            // No such adapter (the numbers run past the real ones), or one
-            // that can't run this model. Either way it isn't a candidate.
-        } finally {
-            try { await session?.release(); } catch { /* nothing to release */ }
-        }
-    }
-    return best.device;
-}
-
-async function engine(size, store) {
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(release, IDLE_MS);
-    if (loaded?.size === size) return loaded;
-    await release();
-    idleTimer = setTimeout(release, IDLE_MS);
-
-    const detectorFile = assetPath(`det-${size}`);
-    const recogniserFile = assetPath(`rec-${size}`);
-    // Remembered between launches. Measured again if the fast choice stops
-    // working: a graphics card removed, a driver changed.
-    let device = store.get("ocrDevice");
-    if (typeof device !== "string" || !/^(cpu|dml:\d)$/.test(device)) {
-        device = await fastestDevice(detectorFile);
-        store.set("ocrDevice", device);
-    }
-    let detector;
-    let recogniser;
-    try {
-        detector = await open(detectorFile, device);
-        recogniser = await open(recogniserFile, device);
-    } catch (err) {
-        try { await detector?.release(); } catch { /* nothing to release */ }
-        if (device === "cpu") throw err;
-        store.delete("ocrDevice");
-        device = "cpu";
-        detector = await open(detectorFile, device);
-        recogniser = await open(recogniserFile, device);
-    }
-    loaded = {
-        size,
-        device,
-        ort: runtime(),
-        detector,
-        recogniser,
-        characters: characterTable(fs.readFileSync(assetPath("characters"), "utf8")),
-    };
-    return loaded;
+function engine(size, store) {
+    if (worker && worker.size !== size) stop();
+    worker ??= start(size, store);
+    keepFor(worker);
+    return worker.loading;
 }
 
 /** Whether this reader's files are all here. */
@@ -119,15 +137,19 @@ export const ppocrReady = (size) => packState(`ppocr-${size}`).installed;
 export async function ppocrRead(size, pixels, store) {
     const ready = await engine(size, store);
     try {
-        return await readText(ready, pixels);
+        const { pieces } = await ask(ready, { op: "read", pixels });
+        return pieces;
     } catch (err) {
         // A graphics driver that fails mid-run: forget the device and the
-        // sessions, so the next snip measures afresh rather than failing again.
-        store.delete("ocrDevice");
-        await release();
+        // worker, so the next snip measures afresh rather than failing again.
+        if (!err?.stopped) store.delete("ocrDevice");
+        stop(ready);
         throw err;
     }
 }
 
+/** Loads the models ahead of the first read, which otherwise waits on them. */
+export const ppocrWarm = (size, store) => engine(size, store).then(() => {}, () => {});
+
 /** Lets go of the loaded models now, for when their files are about to be deleted. */
-export const ppocrUnload = () => release();
+export const ppocrUnload = () => stop();

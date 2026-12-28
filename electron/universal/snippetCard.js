@@ -28,6 +28,20 @@ function releaseWhenIdle() {
     }, IDLE_MS);
 }
 
+// The page says when it has drawn what it was last sent. Whoever sent it may
+// be waiting on that: see showSnippetCard.
+const PAINT_WAIT_MS = 400;
+let shows = 0;
+let painted = null;
+
+function settle(id) {
+    if (!painted || (id !== undefined && id !== painted.id)) return;
+    clearTimeout(painted.timer);
+    const { resolve } = painted;
+    painted = null;
+    resolve();
+}
+
 function create() {
     card = new BrowserWindow({
         width: WIDTH,
@@ -56,7 +70,18 @@ function create() {
         loaded = true;
         if (showing) card.webContents.send("snippet-card-show", showing);
     });
-    card.on("closed", () => { card = null; loaded = false; });
+    card.on("closed", () => { card = null; loaded = false; settle(); });
+}
+
+/**
+ * Gets the card's window ready without showing it, for when a card is about
+ * to be wanted: a new window takes a moment to load, and that moment is
+ * better spent while the user is still dragging out a snip.
+ */
+export function prepareSnippetCard() {
+    if (card && !card.isDestroyed()) return;
+    create();
+    releaseWhenIdle();
 }
 
 function place(height) {
@@ -85,19 +110,28 @@ export function registerSnippetCard() {
     ipcMain.on("snippet-card-size", (event, height) => {
         if (fromCard(event) && Number.isFinite(height)) place(height);
     });
+    ipcMain.on("snippet-card-painted", (event, id) => {
+        if (fromCard(event)) settle(id);
+    });
 }
 
 /**
  * Shows a snippet in a small card in the bottom-right corner of whichever
  * screen the pointer is on. It stays until closed, over everything, so the
  * lines can be copied one at a time into another app.
+ *
+ * Resolves once the card has drawn it (or shortly after, if it never says
+ * so). Worth waiting for before starting anything heavy: with the main
+ * process busy, a window that was just made or resized can't finish drawing,
+ * and sits half-drawn until the work is done.
  */
 export function showSnippetCard(snippet) {
     // Three things it can show: text to copy, a spinner with a caption while
     // the text is being worked out, or a sentence saying there isn't any.
-    if (!snippet?.text && !snippet?.loading && !snippet?.message) return;
+    if (!snippet?.text && !snippet?.loading && !snippet?.message) return Promise.resolve();
     clearTimeout(idleTimer);
     if (!card || card.isDestroyed()) create();
+    const visible = card.isVisible();
     const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     anchor = { x: area.x + area.width - MARGIN, y: area.y + area.height - MARGIN };
     // `plain`: every line is just a line. Text read off the screen has colons
@@ -114,10 +148,25 @@ export function showSnippetCard(snippet) {
         // A quiet line under the text: which reader produced it.
         note: snippet.note ? String(snippet.note) : "",
         theme: resolvedTheme(),
+        id: ++shows,
+        // "Working on it" over a card that's already up keeps the card's
+        // size: it's about to change again, and shrinking only to grow back
+        // a moment later is two jumps where one will do.
+        keepSize: visible && !!snippet.loading,
     };
     recheck = typeof snippet.recheck?.run === "function" ? snippet.recheck.run : null;
-    // A rough height first, so it doesn't open as a sliver; the page corrects it.
-    place(64 + 28 * Math.min(14, showing.text.split("\n").length));
+    settle();
+    const drawn = new Promise(resolve => {
+        painted = { id: showing.id, resolve, timer: setTimeout(() => settle(), PAINT_WAIT_MS) };
+    });
+    if (!visible) {
+        // A rough height first, so it doesn't open as a sliver; the page
+        // corrects it. Only for a card coming up: one already on screen is
+        // sized by the page once its new contents are in, never before, or
+        // the old contents are squeezed into the new shape in between.
+        place(64 + 28 * Math.min(14, showing.text.split("\n").length));
+    }
     if (loaded) card.webContents.send("snippet-card-show", showing);
-    card.showInactive();
+    if (!visible) card.showInactive();
+    return drawn;
 }

@@ -181,10 +181,18 @@
             linesEl.appendChild(status);
             copyAllEl.style.display = 'none';
             footEl.style.display = 'none';
-            requestAnimationFrame(fit);
         }
 
-        window.snippetCard.onShow(({ name, text, theme, plain: asPlain, loading, message, recheck, note }) => {
+        // Sizes the window to what is now in it, then says it has been drawn:
+        // a frame on from the one that laid it out.
+        function settle(id, keepSize) {
+            requestAnimationFrame(() => {
+                if (!keepSize) fit();
+                requestAnimationFrame(() => window.snippetCard.painted(id));
+            });
+        }
+
+        window.snippetCard.onShow(({ name, text, theme, plain: asPlain, loading, message, recheck, note, id, keepSize }) => {
             document.documentElement.classList.toggle('light', theme === 'light');
             whole = text;
             plain = !!asPlain;
@@ -197,7 +205,8 @@
             if (recheck) { recheckEl.textContent = recheck.label; recheckEl.title = recheck.title; }
             if (loading || message) {
                 showStatus(loading || message, !!loading);
-                if (recheck && !loading) { wordsEl.textContent = ''; footEl.style.display = ''; requestAnimationFrame(fit); }
+                if (recheck && !loading) { wordsEl.textContent = ''; footEl.style.display = ''; }
+                settle(id, keepSize);
                 return;
             }
             copyAllEl.style.display = '';
@@ -216,7 +225,7 @@
             footEl.style.display = several || note || recheck ? '' : 'none';
             linesEl.scrollTop = 0;
             copyAllEl.textContent = 'Copy all';
-            requestAnimationFrame(fit);
+            settle(id, false);
         });
 
         copyAllEl.addEventListener('click', () => {

@@ -4,9 +4,10 @@ import { electronDir } from "../paths.js";
 // Shipped with the app, so reading text never waits on a download. Outside
 // the archive: the engine reads it from a worker thread, by plain path.
 const LANGUAGE_DIR = path.join(electronDir, "Assets/tessdata").replace("app.asar", "app.asar.unpacked");
-// The worker holds the engine and its language data in memory. It's kept
-// for a run of snips, then let go.
-const IDLE_MS = 5 * 60 * 1000;
+// The worker holds the engine and its language data in memory, about 90 MB.
+// It's kept for a second go at a snip that missed, then let go: the next snip
+// starts it again while the area is still being dragged over.
+const IDLE_MS = 30 * 1000;
 
 let starting = null;
 let idleTimer = null;
@@ -26,6 +27,9 @@ async function worker() {
     });
     return starting;
 }
+
+/** Starts the engine ahead of the first read, which otherwise waits most of a second on it. */
+export const tesseractWarm = () => worker().then(() => {}, () => {});
 
 async function stop() {
     const running = starting;

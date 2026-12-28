@@ -7,9 +7,9 @@ import {
     copyFilesToClipboard,
     copySelectionInForeground,
 } from "../platform.js";
-import { readSnip } from "./textRecognition.js";
+import { readSnip, warmReader } from "./textRecognition.js";
 import { aiReaderInfo } from "./aiTextReader.js";
-import { showSnippetCard } from "./snippetCard.js";
+import { showSnippetCard, prepareSnippetCard } from "./snippetCard.js";
 import { takeScreenSnip, snipInProgress, cancelScreenSnip } from "./screenSnip.js";
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -183,6 +183,8 @@ export function createAiCapture({ getWindow, showMainWindow, showMainWindowInact
     }
 
     const TITLE = "Text from screen";
+    // Long enough for the overlay to be on screen first.
+    const WARM_UP_AFTER_MS = 400;
 
     /**
      * Shows what a reader made of `png` in the corner card. Unless AI was the
@@ -205,7 +207,11 @@ export function createAiCapture({ getWindow, showMainWindow, showMainWindowInact
         }
         // The card first, saying it's working: a large snip on a slow machine,
         // or any snip sent to AI, takes long enough to wonder whether it took.
-        showSnippetCard({ name: TITLE, loading: engine === "ai" ? "Reading with AI\u2026" : "Reading the text\u2026" });
+        // And drawn before the reading starts. Reading keeps this process
+        // busy, and a card made or changed just before that can't finish
+        // drawing until it's over: it came up late, or sat squeezed into the
+        // wrong shape for as long as the read took.
+        await showSnippetCard({ name: TITLE, loading: engine === "ai" ? "Reading with AI\u2026" : "Reading the text\u2026" });
         try {
             const { lines, engine: reader } = await readSnip(png, store, engine);
             const text = lines.join("\n");
@@ -226,9 +232,18 @@ export function createAiCapture({ getWindow, showMainWindow, showMainWindowInact
         if (busy) return;
         busy = true;
         let png = null;
+        // Once the overlay is up, and while it's being dragged over: the
+        // card's window and the reader are got ready, so neither is waited
+        // for when the selection is made.
+        const warmUp = setTimeout(() => {
+            if (!snipInProgress()) return;
+            prepareSnippetCard();
+            warmReader(store);
+        }, WARM_UP_AFTER_MS);
         try {
             png = await takeSnip("Drag over the text you want");
         } finally {
+            clearTimeout(warmUp);
             busy = false;
         }
         // Outside the busy flag: reading can take seconds, and another snip

@@ -18,7 +18,9 @@ fs.rmSync(outdir, { recursive: true, force: true });
 
 export const result = await build({
     absWorkingDir: root,
-    entryPoints: { main: "electron/main.js" },
+    // The text reader's worker is started as a process of its own, so it has
+    // to be a file of its own.
+    entryPoints: { main: "electron/main.js", ocrWorker: "electron/ocrWorker.js" },
     outdir,
     bundle: true,
     // Dynamic imports (the updater, the Claude SDK) stay separate files,

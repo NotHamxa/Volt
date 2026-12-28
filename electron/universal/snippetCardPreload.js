@@ -6,4 +6,5 @@ contextBridge.exposeInMainWorld('snippetCard', {
     close: () => ipcRenderer.send('snippet-card-close'),
     recheck: () => ipcRenderer.send('snippet-card-recheck'),
     resize: (height) => ipcRenderer.send('snippet-card-size', height),
+    painted: (id) => ipcRenderer.send('snippet-card-painted', id),
 })

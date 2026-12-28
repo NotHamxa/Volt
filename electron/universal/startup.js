@@ -1,10 +1,13 @@
 import { cacheFolder } from "./folderCache.js";
 import { app } from "electron";
 import Store from "./store.js";
-import defaultCommands from "../data/commands.json" with { type: 'json' };
+import { builtInCommands } from "./systemCommands.js";
 import { sanitiseCommand, commandNameKey } from "./commandSchema.js";
 
 const store = new Store();
+
+// The commands Volt comes with: what the system can do, then the scripts.
+const defaultCommands = builtInCommands();
 
 // Synchronous, fast: reads flags + handles first-time / version-change so the
 // window can be shown/hidden and the update modal can be computed before the

@@ -6,6 +6,7 @@ import { SearchQueryT, CommandArgDef } from "@/interfaces/searchQuery.ts";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import { useEscape } from "@/hooks/useEscape.ts";
 import AiCommandComposer from "@/components/aiCommandComposer.tsx";
+import { SystemCommandIcon } from "@/utils/systemCommandIcon.tsx";
 
 type ShellChoice = "auto" | "cmd" | "powershell";
 const ARG_NAME_PATTERN = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
@@ -796,7 +797,7 @@ function PresetCommandsModal({ open, onClose }: { open: boolean; onClose: () => 
     useEscape(onClose, open);
 
     const filtered = q.trim()
-        ? presets.filter(p => p.name.toLowerCase().includes(q.toLowerCase()) || (p.path || "").toLowerCase().includes(q.toLowerCase()))
+        ? presets.filter(p => [p.name, p.path, p.description].some(text => (text || "").toLowerCase().includes(q.toLowerCase())))
         : presets;
 
     if (!open) return null;
@@ -814,7 +815,7 @@ function PresetCommandsModal({ open, onClose }: { open: boolean; onClose: () => 
                         </div>
                         <div className="min-w-0">
                             <h3 className="text-13 font-semibold text-tone-850 tracking-[-0.01em]">Built-in Commands</h3>
-                            <p className="text-10.5 text-tone-350">Reference for the commands shipped with Volt.</p>
+                            <p className="text-10.5 text-tone-350">What Volt comes with: things your system does, and a few scripts.</p>
                         </div>
                     </div>
                     <button
@@ -855,8 +856,13 @@ function PresetCommandsModal({ open, onClose }: { open: boolean; onClose: () => 
                                 className="px-3 py-2 rounded-md bg-fill-020 border border-line-050 hover:border-line-090 transition-colors"
                             >
                                 <div className="flex items-center gap-2 mb-1">
-                                    <Terminal size={11} className="text-tone-400 shrink-0" strokeWidth={1.8} />
+                                    {p.action
+                                        ? <SystemCommandIcon action={p.action} size={11} className="text-tone-400 shrink-0" strokeWidth={1.8} />
+                                        : <Terminal size={11} className="text-tone-400 shrink-0" strokeWidth={1.8} />}
                                     <span className="text-12 font-medium text-tone-800">{p.name}</span>
+                                    {p.action && (
+                                        <span className="text-9 px-1.5 py-0.5 rounded bg-fill-060 text-tone-450 font-medium uppercase tracking-wider">system</span>
+                                    )}
                                     {isConfirmType(p.type) && (
                                         <span className="text-9 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400/75 font-medium uppercase tracking-wider">confirm</span>
                                     )}
@@ -866,9 +872,15 @@ function PresetCommandsModal({ open, onClose }: { open: boolean; onClose: () => 
                                         </span>
                                     )}
                                 </div>
-                                <code className="block text-10.5 font-mono text-tone-400 leading-relaxed whitespace-pre-wrap break-all pl-4.5">
-                                    {p.path}
-                                </code>
+                                {/* A system command is a call into the system, with
+                                    no script to show: it says what it does instead. */}
+                                {p.path ? (
+                                    <code className="block text-10.5 font-mono text-tone-400 leading-relaxed whitespace-pre-wrap break-all pl-4.5">
+                                        {p.path}
+                                    </code>
+                                ) : (
+                                    <p className="text-10.5 text-tone-400 leading-relaxed pl-4.5">{p.description}</p>
+                                )}
                             </div>
                         ))}
                     </div>

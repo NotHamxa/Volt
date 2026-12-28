@@ -3,6 +3,7 @@ import { AppWindowIcon, Bolt, ClipboardList, CodeXml, Equal, File, Folder, Globe
 import { COMMAND_TYPES, previewActions, type PreviewActionId } from "@/components/previewActions.ts";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import { SearchQueryT } from "@/interfaces/searchQuery.ts";
+import { SystemCommandIcon } from "@/utils/systemCommandIcon.tsx";
 import type { ItemPreview } from "@/interfaces/preview.ts";
 import { renderPdfFirstPage } from "@/utils/pdfPreview.ts";
 
@@ -155,6 +156,7 @@ export default function PreviewPane({ item, logo, fileIcon, activeAction, onActi
     else if (type === "folder") { Icon = Folder; kindLabel = "Folder"; }
     else if (type === "file") { kindLabel = fileKind(preview?.extension); }
     else if (type === "setting") { Icon = Bolt; kindLabel = "Windows setting"; }
+    else if (isCommand && item.action) { kindLabel = "System command"; }
     else if (isCommand) { Icon = CodeXml; kindLabel = type.endsWith("Open") ? "Command · opens a terminal" : "Command"; }
     else if (type === "askAi") { Icon = Sparkles; kindLabel = "Ask AI"; }
     else if (type === "link") { Icon = Globe; kindLabel = "Pinned link"; }
@@ -172,7 +174,9 @@ export default function PreviewPane({ item, logo, fileIcon, activeAction, onActi
         ? <img src={artwork} alt="" className={`max-w-full max-h-full object-contain ${pdfUrl ? "rounded-sm shadow-[0_2px_10px_var(--shadow-1)]" : "rounded-md"}`} />
         : bigIcon
             ? <img src={bigIcon} alt="" className="w-24 h-24 object-contain" />
-            : <Icon size={48} strokeWidth={1.25} className="text-tone-300" />;
+            : isCommand && item.action
+                ? <SystemCommandIcon action={item.action} size={48} strokeWidth={1.25} className="text-tone-300" />
+                : <Icon size={48} strokeWidth={1.25} className="text-tone-300" />;
 
     const actions = previewActions(item);
 
@@ -226,6 +230,7 @@ export default function PreviewPane({ item, logo, fileIcon, activeAction, onActi
                         {preview?.created && <Detail label="Created">{formatWhen(preview.created)}</Detail>}
                         {preview?.lastUsed && <Detail label="Last opened from Volt">{formatWhen(preview.lastUsed)}</Detail>}
                         {type === "setting" && path && <Detail label="Opens">{path}</Detail>}
+                        {isCommand && item.description && <Detail label="Does">{item.description}</Detail>}
                         {isCommand && item.shell && item.shell !== "auto" && <Detail label="Shell">{item.shell === "cmd" ? "Command Prompt" : "PowerShell"}</Detail>}
                         {isCommand && !!item.args?.length && <Detail label="Arguments">{item.args.map(a => a.label ?? a.name).join(", ")}</Detail>}
                         {(type === "webSearch" || type === "webSuggestion" || type === "link") && path && <Detail label="Opens">{path}</Detail>}

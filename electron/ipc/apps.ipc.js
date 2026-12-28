@@ -4,6 +4,7 @@ import { openExternalSafely } from "./electron.ipc.js";
 import {searchApps, searchCommands, searchSettings} from "../universal/search.js";
 import {fetchFavicon} from "../universal/linkFavicon.js";
 import {addCustomCommand, updateCustomCommand, removeCustomCommand, getCustomCommands, newCommandsFrom} from "../universal/startup.js";
+import {runSystemCommand} from "../universal/systemCommands.js";
 import {launchApp, getAppLogo, getUwpAppIcon, getSteamGameIcon, executeCommand} from "../platform.js";
 import fs from "fs";
 
@@ -32,10 +33,10 @@ export function registerAppsIpc({
     });
 
     ipcMain.handle("get-preset-commands", () => {
-        const all = cache.commandsCache ?? [];
-        return all
-            .filter(c => c.source === "predefined")
-            .map(({ _normalized, ...rest }) => rest);
+        // Everything Volt comes with: the system commands and the scripts.
+        return (cache.commandsCache ?? [])
+            .filter(c => c.source !== "custom")
+            .map(({ name, type, source, action, description, path, shell }) => ({ name, type, source, action, description, path, shell }));
     });
 
     // Both reject with a readable message (duplicate name, missing fields)
@@ -146,7 +147,8 @@ export function registerAppsIpc({
     //
     // Only the name is taken from the renderer. The script that runs is the
     // one in the command list, so nothing the renderer sends can be executed
-    // unless it was already saved there.
+    // unless it was already saved there. A system command has no script at
+    // all: its action is looked up the same way.
     ipcMain.handle("execute-command", async (_, requested, argValues) => {
         const all = cache.commandsCache ?? [];
         const command = all.find(c => c.name === requested?.name && c.source === requested?.source)
@@ -160,7 +162,7 @@ export function registerAppsIpc({
                 if (argValues[arg.name] != null) values[arg.name] = String(argValues[arg.name]);
             }
         }
-        const result = await executeCommand(command, values);
+        const result = command.action ? await runSystemCommand(command) : await executeCommand(command, values);
         if (result?.ok) hideMainWindow("soft");
         return result ?? { ok: false, detail: "No result" };
     });

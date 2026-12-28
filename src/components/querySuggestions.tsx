@@ -1,4 +1,5 @@
 import { Label } from "@/components/ui/label.tsx";
+import { SystemCommandIcon } from "@/utils/systemCommandIcon.tsx";
 import { Fragment, useEffect, useLayoutEffect, useState, useMemo, useCallback, memo, useRef } from "react";
 import {
     Folder,
@@ -324,10 +325,11 @@ const QueryComponent = memo(({
             return <LinkFavicon url={path} />;
         }
         if (type === "command" || type === "commandConfirm" || type === "commandOpen" || type === "commandConfirmOpen") {
+            if (item.action) return <SystemCommandIcon action={item.action} size={22} className="text-tone-500" />;
             return <CodeXml size={24} />;
         }
         return null;
-    }, [type, logo, fileIcon, path, item.source, item.name]);
+    }, [type, logo, fileIcon, path, item.source, item.name, item.action]);
 
     const labelText = useMemo(() => {
         // Folders too: in one mixed list, where a thing lives is what tells
@@ -340,9 +342,9 @@ const QueryComponent = memo(({
         if (type === "control") return "System";
         if (type === "link" && path) return `Link · ${linkHost(path)}`;
         if (type === "commandOpen" || type === "commandConfirmOpen") return "Command (opens terminal)";
-        if (type === "command" || type === "commandConfirm") return "Command";
+        if (type === "command" || type === "commandConfirm") return item.action ? "System" : "Command";
         return "";
-    }, [type, path]);
+    }, [type, path, item.action]);
 
     const buttonContent = (
         <button

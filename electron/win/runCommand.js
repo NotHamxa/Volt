@@ -4,32 +4,12 @@ import path from "path";
 import fs from "fs";
 import {showNotification} from "../universal/notification.js";
 
-const commandNotifications = {
-    "Shutdown":                     { icon: '⏻',  title: 'Shutting down...',           message: 'Your PC will shut down shortly' },
-    "Restart":                      { icon: '↺',  title: 'Restarting...',              message: 'Your PC will restart shortly' },
-    "Sleep":                        { icon: '🌙', title: 'Going to sleep...',           message: 'Your PC will sleep shortly' },
-    "Hibernate":                    { icon: '💤', title: 'Hibernating...',              message: 'Your session will be saved' },
-    "Lock Screen":                  { icon: '🔒', title: 'Screen locked',              message: 'Sign in to continue' },
-    "Sign Out":                     { icon: '🚪', title: 'Signing out...',              message: 'Your session is ending' },
-    "Open Recycle Bin":             { icon: '🗑️', title: 'Recycle Bin opened',         message: '' },
-    "Empty Recycle Bin":            { icon: '🗑️', title: 'Recycle Bin emptied',        message: 'All deleted files removed' },
-    "Display - PC Screen Only":     { icon: '🖥️', title: 'Display: PC screen only',    message: 'External displays disconnected' },
-    "Display - Duplicate":          { icon: '🖥️', title: 'Display: Duplicating',       message: 'Mirroring to all screens' },
-    "Display - Extend":             { icon: '🖥️', title: 'Display: Extended',          message: 'Desktop extended across screens' },
-    "Display - Second Screen Only": { icon: '🖥️', title: 'Display: Second screen only',message: 'Main display disconnected' },
-    "Minimize All Windows":         { icon: '⬇️', title: 'All windows minimized',      message: '' },
-    "Restart Windows Explorer":     { icon: '📁', title: 'Explorer restarted',         message: 'Windows Explorer has been restarted' },
-    "Flush DNS Cache":              { icon: '🌐', title: 'DNS cache flushed',           message: 'DNS resolver cache cleared' },
-    "Show IP Configuration":        { icon: '🌐', title: 'IP Configuration',            message: 'Opening network details...' },
-    "Open Network Settings":        { icon: '🌐', title: 'Network Settings',            message: 'Opening network settings...' },
-    "Show WiFi Profiles":           { icon: '📶', title: 'WiFi Profiles',               message: 'Opening saved WiFi profiles...' },
-    "Open Windows Terminal":        { icon: '⌨️', title: 'Terminal opened',             message: '' },
-    "Open System Properties":       { icon: '⚙️', title: 'System Properties',           message: 'Opening system properties...' },
-    "Open System Restore":          { icon: '⚙️', title: 'System Restore',              message: 'Opening system restore...' },
-};
-
-export function sendCommandNotification(commandName) {
-    const notif = commandNotifications[commandName] ?? { icon: '⚡', title: commandName, message: 'Command executed' };
+/**
+ * The toast for a script that has run. A built-in script can carry its own
+ * wording (`notification` in commands.json); a custom one gets its name.
+ */
+export function sendCommandNotification(item) {
+    const notif = item?.notification ?? { icon: '⚡', title: item?.name, message: 'Command executed' };
     showNotification({ icon: notif.icon, title: notif.title, message: notif.message });
 }
 
@@ -405,7 +385,7 @@ function runHidden(item, shell, script) {
             clearTimeout(timer);
             clearTimeout(graceTimer);
             removeQuietly(tempPath);
-            if (result.ok) sendCommandNotification(item.name);
+            if (result.ok) sendCommandNotification(item);
             else console.error(`Command failed: ${item.name}`, result.detail);
             resolve(result.ok ? { ok: true } : { ok: false, detail: summarise(result.detail) });
         };
@@ -487,7 +467,7 @@ export async function executeCommandOpen(item, argValues) {
         child.once("spawn", () => {
             if (shell === "powershell") setTimeout(() => removeQuietly(tempPath), 60 * 1000).unref();
             child.unref();
-            sendCommandNotification(item.name);
+            sendCommandNotification(item);
             resolve({ ok: true });
         });
         child.once("error", err => {

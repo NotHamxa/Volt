@@ -20,9 +20,18 @@ export { getUwpAppIcon } from "./apps/uwpAppLogo.js";
 export { getSteamGameIcon } from "./apps/steam.js";
 export { registerIconScheme, handleIconProtocol, appLogoUrls, ICON_SCHEME } from "./apps/iconProtocol.js";
 
-// Running user/system commands.
+// Running scripts: a saved command's, and a line typed with !cmd.
 export { executeCommand } from "./runCommand.js";
 export { executeUserCommand } from "./cmd.js";
+
+// The built-in system commands (shut down, lock, empty the bin…). The list of
+// them is universal/systemCommands.js; a platform supplies:
+//   systemActions            action id → function that does it. Leave one
+//                            out and that command isn't offered here.
+//   systemCommandWording     its own name, description or toast for any of them
+//   platformSystemCommands   commands only this platform has, in the same shape
+//   scriptCommands           built-ins that are scripts, run by executeCommand
+export { systemActions, systemCommandWording, platformSystemCommands, scriptCommands } from "./systemCommands.js";
 
 // File-level OS integrations.
 export { openFileWith } from "./openFileWith.js";

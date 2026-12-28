@@ -278,3 +278,90 @@ export function setAudioMuted(muted) {
         return audioState();
     }
 }
+
+// ─── session, power and the shell ────────────────────────────────────────────
+// What the built-in system commands need (see systemCommands.js). Each used to
+// be a line of cmd or PowerShell, run through a script file in a hidden shell.
+
+const LockWorkStation = user32.func("bool __stdcall LockWorkStation()");
+const FindWindow = user32.func("uintptr_t __stdcall FindWindowW(str16 className, str16 title)");
+const PostMessage = user32.func("bool __stdcall PostMessageW(uintptr_t window, uint32 message, uintptr_t wParam, intptr_t lParam)");
+
+// Loaded when first called: most days neither is.
+const lazyFunc = (library, declaration) => {
+    let func = null;
+    return () => (func ??= koffi.load(library).func(declaration));
+};
+const SetSuspendState = lazyFunc("powrprof.dll", "bool __stdcall SetSuspendState(bool hibernate, bool force, bool noWakeEvents)");
+const ShellExecute = lazyFunc("shell32.dll", "intptr_t __stdcall ShellExecuteW(uintptr_t window, str16 verb, str16 file, str16 parameters, str16 directory, int show)");
+const SHEmptyRecycleBin = lazyFunc("shell32.dll", "int32 __stdcall SHEmptyRecycleBinW(uintptr_t window, str16 root, uint32 flags)");
+
+koffi.struct("SHQUERYRBINFO", { cbSize: "uint32", i64Size: "int64", i64NumItems: "int64" });
+const SHQueryRecycleBin = lazyFunc("shell32.dll", "int32 __stdcall SHQueryRecycleBinW(str16 root, _Inout_ SHQUERYRBINFO *info)");
+
+/** Locks the session, as Win + L does. False if Windows refused. */
+export const lockWorkStation = () => !!LockWorkStation();
+
+/**
+ * Sleep. The call itself only comes back once the PC has woken again, so it
+ * is made off the main thread and given a moment: an answer inside that
+ * moment is a refusal, and no answer means the PC is on its way down.
+ */
+export function suspendSystem() {
+    return new Promise((resolve, reject) => {
+        const settled = setTimeout(resolve, 400);
+        SetSuspendState().async(false, false, false, (err, suspended) => {
+            if (err || !suspended) {
+                clearTimeout(settled);
+                reject(new Error("Windows wouldn't put this PC to sleep."));
+            }
+        });
+    });
+}
+
+const SHELL_ERRORS = { 2: "It couldn't be found.", 3: "It couldn't be found.", 5: "Windows refused to open it.", 31: "Nothing is set up to open it." };
+
+/**
+ * Opens something the way Explorer's Run box would: a program (asking for
+ * administrator rights if it needs them), a control panel page, a "shell:"
+ * folder, a "ms-…:" address. Throws when Windows couldn't.
+ */
+export function shellOpen(file, parameters = null, show = 1) {
+    // ShellExecute answers with a number above 32 when it worked.
+    const result = Number(ShellExecute()(0, "open", file, parameters, null, show));
+    if (result <= 32) throw new Error(SHELL_ERRORS[result] ?? `Windows couldn't open it (code ${result}).`);
+}
+
+/** How many things are in the Recycle Bin, across every drive. Null if Windows won't say. */
+export function recycleBinItems() {
+    const info = { cbSize: koffi.sizeof("SHQUERYRBINFO"), i64Size: 0, i64NumItems: 0 };
+    return SHQueryRecycleBin()(null, info) === 0 ? Number(info.i64NumItems) : null;
+}
+
+/** Empties the Recycle Bin on every drive, without the "are you sure" or the progress window. */
+export function emptyRecycleBin() {
+    const NO_CONFIRMATION = 1, NO_PROGRESS = 2, NO_SOUND = 4;
+    SHEmptyRecycleBin()(0, null, NO_CONFIRMATION | NO_PROGRESS | NO_SOUND);
+    // It reports an error for a bin that was already empty, so judge by what's left.
+    if (recycleBinItems()) throw new Error("Some items could not be removed from the Recycle Bin.");
+}
+
+/** Minimises every window, as Win + M does: the taskbar is asked to. False if there is no taskbar to ask. */
+export function minimizeAllWindows() {
+    const WM_COMMAND = 0x0111;
+    const MINIMIZE_ALL = 419;
+    const taskbar = FindWindow("Shell_TrayWnd", null);
+    return !!taskbar && !!PostMessage(taskbar, WM_COMMAND, MINIMIZE_ALL, 0);
+}
+
+const DnsFlushResolverCache = lazyFunc("dnsapi.dll", "bool __stdcall DnsFlushResolverCache()");
+
+/**
+ * Forgets every address Windows has looked up. The call ipconfig /flushdns
+ * makes, made directly: newer Windows only lets ipconfig do it as an
+ * administrator, while the call itself is open to anyone.
+ */
+export const flushDnsCache = () => !!DnsFlushResolverCache()();
+
+/** For checking that the taskbar is there to be asked, without asking it anything. */
+export const taskbarWindow = () => Number(FindWindow("Shell_TrayWnd", null));

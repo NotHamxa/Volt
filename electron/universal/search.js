@@ -409,12 +409,18 @@ function leadingWordForms(query) {
  * Commands are scored on the whole query, so "restart windows explorer" can't
  * land on "Restart" through its first word. Only a command that takes
  * arguments may be followed by them, so those also match on the leading
- * words, "kill 3000" still finds "Kill Port {port}".
+ * words, "kill 3000" still finds "Kill Port {port}". A system command also
+ * answers to what else people call it: "reboot" finds Restart.
  */
 function collectCommands(top, commands, q, query) {
     let heads = null;
     for (const cmd of commands ?? []) {
         let base = scoreItem(cmd, q);
+        if (cmd.also) {
+            cmd.alsoIndexed ??= cmd.also.map(name => ({ name }));
+            // A nickname finds it, but never as surely as its own name.
+            for (const other of cmd.alsoIndexed) base = Math.max(base, scoreItem(other, q) * 0.9);
+        }
         if (cmd.args?.length) {
             heads ??= leadingWordForms(query);
             for (const head of heads) base = Math.max(base, scoreItem(cmd, head));

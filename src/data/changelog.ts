@@ -92,7 +92,40 @@ const release221: ChangelogEntry = {
     })),
 };
 
+const release222: ChangelogEntry = {
+    version: "2.2.2",
+    date: "2026-12-28",
+    highlights: [
+        "Far less memory after a text snip",
+        "Pages open without a blank moment",
+        "System commands done by Windows directly",
+    ],
+    sections: [
+        {
+            title: "Improvements",
+            items: [
+                "Volt uses far less memory after Copy text from screen. The text reader used to stay loaded inside Volt for five minutes after every snip, around 450 MB with the medium reader. It now runs on its own and is closed half a minute after your last snip, which hands all of it back",
+                "Copy text from screen shows its card the moment you finish dragging, saying it's reading, and the reader is started while you're still dragging",
+                "Opening Settings, Clipboard History, All Apps or the AI view for the first time no longer shows an empty window for a third of a second",
+                "Settings shows its first section at once instead of fading it in",
+                "Shutdown, Restart, Sleep, Hibernate, Lock Screen, Sign Out, the Recycle Bin, the display modes and the other built-in commands are now done by Windows directly instead of through a script in a hidden terminal. They start sooner, say plainly when something couldn't be done, and show in search as System with an icon of their own",
+                "The built-in commands answer to more names: reboot finds Restart, log off Sign Out, power off Shutdown, trash the Recycle Bin, show desktop Minimize All Windows, my ip Copy Public IP",
+                "Copy Public IP shows the address it copied, and Clear Temp Files says how much it removed",
+                "Settings → Commands → Built-in says what each system command does",
+            ],
+        },
+        {
+            title: "Bug Fixes",
+            items: [
+                "Flush DNS Cache failed on recent Windows builds, which only let the old command run as an administrator. It works again, without asking for anything",
+                "Reading a second snip while the card from the first was still open no longer leaves the card squeezed and cut off",
+            ],
+        },
+    ],
+};
+
 const changelog: ChangelogEntry[] = [
+    release222,
     release221,
     release220,
     {
